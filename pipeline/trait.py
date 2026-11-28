@@ -25,10 +25,14 @@ def dot_turn(page: Image.Image, bbox, flipped=True):
     for thr in (140, 215, 235, 248):  # filled dot, then ever paler rings (the page images are blurry upscaled screenshots)
         mask = cv2.morphologyEx((g < thr).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))  # joins a broken ring
         cs, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        for k in cs:
-            bx, by, bw, bh = cv2.boundingRect(k)
+        rects = [cv2.boundingRect(k) for k in cs]
+        for k, (bx, by, bw, bh) in zip(cs, rects):
             cx, cy = px0 + bx + bw / 2, py0 + by + bh / 2
-            if (.04 * w <= bw <= .1 * w and .8 <= bw / max(bh, 1) <= 1.25 and cv2.contourArea(k) >= .6 * np.pi / 4 * bw * bh
+            # a letter-sized shape just beside it on the same rows: it is a letter of a word ('s' of 'Blancs', 'g' of 'Fg7', in the text above
+            # the board). A frame or a rule beside a dot is far taller or wider than a letter.
+            letter = any(r != (bx, by, bw, bh) and r[3] <= 2 * bh and r[2] <= 3 * bw and min(by + bh, r[1] + r[3]) - max(by, r[1]) > bh / 2
+                         and (0 <= bx - (r[0] + r[2]) <= bw // 2 or 0 <= r[0] - (bx + bw) <= bw // 2) for r in rects)
+            if (.04 * w <= bw <= .1 * w and .8 <= bw / max(bh, 1) <= 1.25 and cv2.contourArea(k) >= .6 * np.pi / 4 * bw * bh and not letter
                     and x + .93 * w < cx < x + 1.15 * w and y - .08 * h <= cy <= y + 1.08 * h):
                 found.append(cy)
         if found:
@@ -50,6 +54,19 @@ def selfcheck():
     assert dot_turn(page_with_dot(True), box, flipped=True) == "w" and dot_turn(page_with_dot(False), box, flipped=True) == "b"  # Black at the bottom
     assert dot_turn(page_with_dot(False), box, flipped=False) == "w" and dot_turn(page_with_dot(True), box, flipped=False) == "b"  # White at the bottom
     assert dot_turn(Image.new("RGB", (400, 400), "white"), box, flipped=False) is None
+    # the last letter of a word printed above the diagram ('Blancs' in Comment réfléchir 1) is no dot: its neighbour letter touches it
+    im = Image.new("RGB", (400, 400), "white")
+    d = ImageDraw.Draw(im)
+    d.ellipse([240, 37, 254, 49], fill="black")  # the round 's', dot-sized, just above the diagram's box
+    d.rectangle([224, 37, 235, 49], fill="black")  # the 'c' before it, 4 px away (letters are not merged by the closing)
+    d.ellipse([250, 230, 266, 246], outline=(200, 200, 200), width=2)  # the pale ring level with the bottom rank: White to move
+    assert dot_turn(im, box, flipped=False) == "w"
+    # a dot next to the page frame or above a rule (Position critique 1, 2, 4) is still a dot: a line is no letter
+    im = page_with_dot(False)
+    d = ImageDraw.Draw(im)
+    d.rectangle([270, 20, 273, 380], fill="black")  # the frame, 4 px right of the dot
+    d.rectangle([150, 250, 390, 252], fill="black")  # a rule just under it
+    assert dot_turn(im, box, flipped=False) == "w"
     print("trait self-check ok")
 
 

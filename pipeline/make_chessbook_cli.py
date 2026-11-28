@@ -45,6 +45,9 @@ TRUSTED = 0.99  # fine-tuned reading below this mean confidence is double-checke
 MAX_VIVID = 0.002  # ...unless the diagram has arrows/highlights (share of bright saturated pixels): the fine-tuned model is trained for them, the base invents pieces there
 WEAK_BOARD_SCORE = 3.0  # below it, a board found in a slightly off-square picture may be a 6x6 sub-board (unstretch)
 MISSED_BOARD_SCORE = 2.0  # same score, for a picture that is only a candidate (missed_boards)
+SPARSE_BOARD_SCORE = 3.3  # below this checkerboard score, a reading with few pieces is a logo (measured on 35 books: logos <= 3.08 and <= 9 pieces,
+MIN_SPARSE_PIECES = 12  # real boards scoring that low are full positions, >= 17 pieces; sparse endgame diagrams score 6+)
+FLATTEN_MARGIN = .005  # how much surer the reading of the flattened picture must be to replace a reading (both are often ~1.0)
 MIN_BOARD_SCORE = 2.5  # autocrop checkerboard score: logos < 1, small screenshot boards 3-5, real diagrams 6+
 HERE = Path(__file__).parent
 T0 = time.time()  # program start, for the total time
@@ -548,6 +551,18 @@ def unstretch(im):
     return sq if find_board(sq)[4] > 1.3 * before else im
 
 
+def is_logo_reading(score, board, known):
+    """A picture whose checker pattern is weak and that reads as a few pieces (a numbered badge, a title, an illustration) is no board,
+    unless the position occurs in the book's games."""
+    return score < SPARSE_BOARD_SCORE and len(board.piece_map()) < MIN_SPARSE_PIECES and board.board_fen() not in known
+
+
+def surer(conf, best_conf, flattened):
+    """A second reading replaces the current one when it is more confident; the reading of the flattened picture (hatching erased, which can
+    erase thin outlined pieces too) only when clearly so."""
+    return conf > best_conf + (FLATTEN_MARGIN if flattened else 0)
+
+
 def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=MIN_BOARD_SCORE):
     """Double reading: the fine-tuned `model` first; when it is not sure of itself (confidence < TRUSTED and no arrows or highlights, e.g. a print style it was
     not fine-tuned on: hatched squares make it invent queens) the original `base` model also reads (the image as is, then with its hatching
@@ -559,15 +574,17 @@ def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=M
         return r
     if min_score < MIN_BOARD_SCORE and (issues(r[4]) or len(r[4].piece_map()) < 4):  # a candidate the OCR did not call a figure: a logo or a flowchart box reads as a few pieces
         return None
+    if is_logo_reading(find_board(im)[4], r[0], known):
+        return None
     best, cands = r, [r]
     if base is not None and r[1] < TRUSTED and r[0].board_fen() not in known and vivid_share(im) < MAX_VIVID:  # a reading confirmed by the game stays
-        for img in (im, flatten(im)):
+        for img, flattened in ((im, False), (flatten(im), True)):
             r2 = _read_diagram(base, img, known, flip)
             if not r2:
                 continue
             cands.append(r2)
             # same pieces on the same squares but other colours: the base model mixes up who owns outlined pieces on hatched squares, keep the first
-            if r2[1] > best[1] and not issues(r2[4]) and not colors_only_differ(r[0], r2[0]):
+            if surer(r2[1], best[1], flattened) and not issues(r2[4]) and not colors_only_differ(r[0], r2[0]):
                 # the base model invents queens on empty hatched squares (conf 1.0) where the fine-tuned one, reading the SAME square, sees nothing: drop those
                 ft = read_boxes(model, im, [r2[5]])[0][0]
                 raw = r2[4].copy()
@@ -595,6 +612,28 @@ def is_split(im, box):
     return all(p[len(p) // 2 - win:len(p) // 2 + win].max() >= .4 for p in (g.mean(0), g.mean(1)))
 
 
+def squares_apart(a, b):
+    """How many squares hold different pieces on two boards."""
+    return sum(a.piece_at(q) != b.piece_at(q) for q in chess.SQUARES)
+
+
+def choose_hit(best, hits):
+    """The crop reading (board, confidence, box) that is a game position and replaces the best square's reading `best`, or None.
+    A plausible reading guides the choice: the game position nearest to it. Read surely (TRUSTED), it is taken (Position critique 1 p7 d2: it
+    removes a pawn invented under an arrow); read unsurely, only by an unsure reading and from at most 4 squares away (Calcul de variantes 3
+    p4 d2: a reading right at 0.999 was traded for a game position 2 squares away read at 0.973; Tour contre pion p2 d5: a crop one rank off
+    read a game position 7 squares away at 0.976, and left alone, the double reading finds the rook the fine-tuned model missed).
+    An implausible reading (no king...) is no guide: the first game position found stays."""
+    if not hits:
+        return None
+    if issues(best[0]):
+        return hits[0]
+    near = min(hits, key=lambda r: squares_apart(r[0], best[0]))
+    if near[1] >= TRUSTED:
+        return near
+    return near if best[1] < TRUSTED and squares_apart(near[0], best[0]) <= 4 else None
+
+
 def _read_diagram(model, im, known=frozenset(), flip=None, min_score=MIN_BOARD_SCORE):
     """(oriented board, confidence, flipped, orientation sure, raw board, box read) or None when the image is not a board.
     `known` = piece placements that occur in the book's games. Tries the best square and its one-cell shifts; if none reads as a
@@ -608,13 +647,19 @@ def _read_diagram(model, im, known=frozenset(), flip=None, min_score=MIN_BOARD_S
     first = candidate_boxes(im)
     reads = read_boxes(model, im, first)
     best = reads[0]
-    hit = next((r for r in reads if orient_as(r[0], flip)[0].board_fen() in known), None)
-    if hit is None and known:
+    in_known = lambda r: orient_as(r[0], flip)[0].board_fen() in known
+    hits = [r for r in reads if in_known(r)]
+    hit = choose_hit(best, hits)
+    plausible = not issues(best[0])
+    if known and ((not hits) or (hit is not None and plausible and squares_apart(hit[0], best[0]) > 4)):
+        # no game position among the one-cell shifts, or only one far from a plausible reading (a shifted crop): search finely, nearest boxes first
         dense = dense_boxes(im, first[0])
         for i in range(0, len(dense), 64):
-            hit = next((r for r in read_boxes(model, im, dense[i:i + 64]) if orient_as(r[0], flip)[0].board_fen() in known), None)
-            if hit:
+            found = [r for r in read_boxes(model, im, dense[i:i + 64]) if in_known(r)]
+            hits += found
+            if found and (not plausible or any(squares_apart(r[0], best[0]) <= 4 for r in found)):
                 break
+        hit = choose_hit(best, hits)
     weak = issues(best[0]) or best[1] < CONFIDENT
     if (hit is None or hit is not best) and weak:
         # the best square's reading is not a legal-looking position (no king, pawns on the back rank...) or not a confident one: the autocrop is probably
@@ -733,6 +778,32 @@ def selfcheck():
     assert len(found) == 1 and abs(found[0]["block_bbox"][0] - 400) < 40 and abs(found[0]["block_bbox"][1] - 500) < 40, found
     assert missed_boards(pg, [], [{"block_label": "image", "block_bbox": [380, 480, 740, 840]}]) == []  # a board the OCR found is left alone
     assert missed_boards(pg, [], [{"block_label": "image", "block_bbox": [420, 520, 700, 800]}]) == []  # also when its frame sticks out of the OCR's box
+    # a weak checker pattern read as a few pieces is a logo, a title or a numbered badge (the readings of Calcul de variantes 1 p7, Position critique 2/3/6)
+    badge = chess.Board("8/5b2/2k4n/2p5/8/8/8/4K3 w - - 0 1")
+    assert is_logo_reading(2.76, badge, set())
+    assert is_logo_reading(2.60, chess.Board(None), set())  # an illustration read as an empty board
+    assert not is_logo_reading(6.5, chess.Board("1K6/8/8/8/Q7/8/pk6/8 w - - 0 1"), set())  # a real endgame: its checkerboard is clear
+    assert not is_logo_reading(2.62, chess.Board("2r3k1/1q2ppbp/p5p1/1p1P4/4P3/3Q3P/P2B1PP1/2R3K1 w - - 0 1"), set())  # a pale board full of pieces
+    assert not is_logo_reading(2.76, badge, {badge.board_fen()})  # a position of the book's games is a board
+    # which crop reading that is a game position replaces the best square's reading
+    rd = lambda fen, conf: (chess.Board(fen + " w - - 0 1"), conf, None)
+    sure = rd("2q2K2/5P1P/5P2/P1QPNb2/1P5R/1pR5/p1pq1r1p/1k3r2", .999)  # Calcul de variantes 3 p4 d2, read right
+    assert choose_hit(sure, [rd("2q2K2/7P/5P2/P1QPNb2/1P5R/1pR4Q/p1pq1r1p/1k3r2", .973)]) is None  # a less sure crop does not replace it
+    rookless = rd("8/8/8/8/3K4/8/2pk4/8", .974)  # Tour contre pion p2 d5: the rook h3 missed
+    far, near = rd("8/8/8/8/8/3K4/7R/2qk4", .976), rd("8/8/8/8/3K4/7R/2pk4/8", .985)  # a crop one rank off / the right one
+    assert choose_hit(rookless, [far, near]) is near  # the game position nearest to what the reading sees
+    assert choose_hit(rd("8/8/8/3pk3/3R4/8/8/8", .99), [far, near]) is far  # no king: the reading is no guide, the first game position stays
+    assert choose_hit(rookless, []) is None
+    assert choose_hit(rookless, [far]) is None  # 7 squares from the reading and not read surely: a shifted crop, the double reading decides
+    shifted = rd("6R1/8/7B/7P/K6Q/8/k7/8", .967)  # Tour contre pion p5 d3: a plausible but shifted reading...
+    right = rd("7R/8/8/8/1K6/8/pk6/8", .998)
+    assert choose_hit(shifted, [right]) is right  # ...that a sure game position far from it corrects
+    ghost = rd("r3r1k1/1pp2pbp/3p2p1/1P1P4/1P1pP1b1/3B2P1/PP3PK1/R1B1R3", .999)  # Position critique 1 p7 d2: a pawn b4 invented under an arrow, read surely
+    game = rd("r3r1k1/1pp2pbp/3p2p1/1P1P4/3pP1b1/3B2P1/PP3PK1/R1B1R3", .998)
+    assert choose_hit(ghost, [game]) is game  # a game position read surely corrects even a sure reading
+    assert surer(1.0, .965, flattened=True)  # the flattened picture read surely beats an unsure reading
+    assert not surer(1.0, .99998, flattened=True)  # but not a sure one (Dame contre pion p2 d2: flattening erased the queen and the pawn)
+    assert surer(.99999, .99998, flattened=False)
     print("make_chessbook_cli self-check ok")
 
 
