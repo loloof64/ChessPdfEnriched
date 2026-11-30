@@ -54,6 +54,16 @@ def _legal(board, tok, table):
         return False
 
 
+def _leads_to(board, tok, table, placements):
+    """Does the move `tok` from `board` give one of `placements` (other than the board itself)?"""
+    try:
+        b = board.copy()
+        b.push_san(to_san(tok, table))
+    except ValueError:
+        return False
+    return b.board_fen() in placements and b.board_fen() != board.board_fen()
+
+
 def _run_length(board, mv, toks, idx, table, look, skip_prose=False):
     """How many of the moves that follow token idx stay legal in a row after `mv` is played on `board` (at most `look`); the run ends at
     prose unless `skip_prose` (commentary between two moves of the game)."""
@@ -297,7 +307,10 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None)
                 for ai, fen in enumerate(starts + list(anchors)):
                     cand = chess.Board(fen + (" b" if black else " w") + f" KQkq - 0 {n}")
                     cand.clean_castling_rights()
-                    if (score := future(cand, idx)) > cur:
+                    score = future(cand, idx)
+                    if score > 0 and ai >= len(starts) and ai - len(starts) < own and _leads_to(cand, toks[idx + 1][1], table, anchors[:own]):
+                        score += 2  # the move leads exactly to another diagram of the page: proof enough for a one-move restart
+                    if score > cur:
                         found.append((score, cand, None)); found_idx.append(ai - len(starts))
                     # the diagram may already show the move ('Les Noirs viennent de jouer 44...Fe8'): the text then goes on after it
                     after = chess.Board(fen + (" w" if black else " b") + f" KQkq - 0 {n + black}")
@@ -343,9 +356,11 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None)
                 start = toks[idx - 1][2]
             # a bare move (no number in its run) is only a Black reply printed without its number ('13.b4 ... Ce4'): White's moves always carry
             # theirs, so a bare White-looking move is prose ('répliquer à Db3 par Db6')
-            # a bare pawn move is believed when a variation of that very Black move follows it: 'b4 ( 19...bxa4 ... )'
-            alt = (board.turn == chess.BLACK and idx + 2 < len(toks) and toks[idx + 1][0] == "open" and toks[idx + 2][0] == "num"
-                   and toks[idx + 2][1].endswith("...") and int(toks[idx + 2][1].rstrip(".")) == board.fullmove_number)
+            # a bare pawn move is believed when a variation of that very Black move follows it, maybe after a comment:
+            # 'b4 ( 19...bxa4 ... )', 'd6 Les Noirs n'ont pas trouvé mieux. [3...Db4 ...]'
+            o = idx + 1 + (idx + 1 < len(toks) and toks[idx + 1][0] == "prose")
+            alt = (board.turn == chess.BLACK and o + 1 < len(toks) and toks[o][0] == "open" and toks[o + 1][0] == "num"
+                   and toks[o + 1][1].endswith("...") and int(toks[o + 1][1].rstrip(".")) == board.fullmove_number)
             # ... or when it is a legal Black reply directly followed by the number of the next White move, and the line goes on legally after it:
             # 'Avec une initiative blanche. g6 16.axb5'
             if not alt and board.turn == chess.BLACK and idx + 2 < len(toks) and toks[idx + 1][0] == "num" and toks[idx + 2][0] == "move":
@@ -455,6 +470,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None)
                     moves[-1].update(san=before_last.san(alt), fen=b.fen(), uci=alt.uci(), fixed=True)
                     board = b
                     mv = board.parse_san(to_san(val, table))
+            if mv is None and not dead and idx > 0 and toks[idx - 1][0] == "num":
+                # the same numbered move already played on the page, cited again, when nothing else explains it ('La manoeuvre 26...b4 est à retenir'): replayed where it was played
+                n_, blk_ = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
+                same = next((m for m in reversed(moves) if m["ok"] and m.get("before") and m["ply"] == 2 * n_ - (not blk_)
+                             and m["raw"].rstrip("!?") == val.rstrip("!?")), None)
+                if same:
+                    board = chess.Board(same["before"])
+                    mv = board.parse_san(same["san"])
             if mv is None and any(m["ok"] and m["depth"] == len(stack) and m["raw"].rstrip("!?") == val.rstrip("!?") for m in moves[-6:]):
                 continue  # the book mentions again a move it has just given ('3.Rf4 serait une erreur ... 3.Rf4??'): not an illegal move
             if mv is None:
@@ -606,6 +629,25 @@ def selfcheck():
     assert all(m["ok"] for m in r) and [m["san"] for m in r if m["depth"] == 1] == ["Bc4", "Nf6"] and [m["san"] for m in r][-1] == "Ba4"
     t = "1.Re2 Les Noirs promeuvent. a1D Les Blancs. 2.Rf2"  # a Black promotion written 'a1D' (a1=D) with no number: a move, not a square in prose
     assert [m["san"] for m in replay(t, "4k3/8/8/8/8/8/p7/4K3 w - - 0 1", "fr") if m["ok"]] == ["Ke2", "a1=Q", "Kf2"]
+    # a bare pawn reply, a comment, then a variation of that very Black move (Réseau de mat 2 p12): the pawn move is the main line
+    t = "3.Ca3! Voici un coup. d6 Les Noirs n'ont pas trouvé mieux. [3...Db4 4.c3 d6 5.Dd5+ Rb6 6.cxb4+-] 4.d5+ Coup judicieux. Rc5"
+    r = replay(t, "rnb2Rnr/pppp2pp/2k5/4Q3/2qPP3/8/PPP4p/RNB4K w - - 0 3", "fr")
+    assert all(m["ok"] for m in r) and [m["san"] for m in r if m["depth"] == 0] == ["Na3", "d6", "d5+", "Kc5"], r
+    # a numbered move the page already played, cited again long after (Attaque de la minorité 1 p5: 'La manoeuvre 26...b4 est à retenir'):
+    # replayed where it was played, not an illegal move
+    t = "1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 4.Fa4 Cf6 5.0-0 Fe7 6.Te1 b5 7.Fb3 d6 La manoeuvre 2...Cc6 est à retenir."
+    r = replay(t)
+    assert all(m["ok"] for m in r) and r[-1]["san"] == "Nc6" and r[-1]["fen"] == r[3]["fen"], r[-1]
+    # ... but an alternative to the last move comes first, even when another line played the same move (Calcul de variantes 2 p2)
+    t = "1.e4 e5 2.Cf3 [2.Fc4 Cf6 3.d3] 2...Cc6 Si 2...Cf6 alors 3.Cxe5 3.Fb5"
+    r = replay(t)
+    assert all(m["ok"] for m in r) and [m["san"] for m in r][-3:] == ["Nf6", "Nxe5", "Bb5"] and r[-3]["depth"] == 1, r
+    # a one-move restart from a diagram of the page that leads exactly to another diagram of the page is believed in mid-page
+    # (Attaque de la minorité 3 p2: '... par Fb4. 1...Fb4' between the diagrams before and after Fb4)
+    d3, d4 = "6k1/4bppp/2p5/p2p4/P2P4/2N1P3/5PPP/6K1", "6k1/5ppp/2p5/p2p4/Pb1P4/2N1P3/5PPP/6K1"
+    decoy = "6k1/4bppp/2p5/3p4/P2P4/2N1P3/5PPP/6K1"
+    r = replay("1.e4 e5 2.Cf3 Cc6 Les Noirs peuvent bloquer la colonne b par Fb4. 1...Fb4", None, "fr", [decoy, d3, d4], own=3)
+    assert all(m["ok"] for m in r) and r[-1]["fen"].split()[0] == d4, r[-1]
     print("moves.py self-check ok")
 
 
