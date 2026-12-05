@@ -33,7 +33,7 @@ def dot_turn(page: Image.Image, bbox, flipped=True):
             letter = any(r != (bx, by, bw, bh) and r[3] <= 2 * bh and r[2] <= 3 * bw and min(by + bh, r[1] + r[3]) - max(by, r[1]) > bh / 2
                          and (0 <= bx - (r[0] + r[2]) <= bw // 2 or 0 <= r[0] - (bx + bw) <= bw // 2) for r in rects)
             if (.04 * w <= bw <= .1 * w and .8 <= bw / max(bh, 1) <= 1.25 and cv2.contourArea(k) >= .6 * np.pi / 4 * bw * bh and not letter
-                    and x + .93 * w < cx < x + 1.15 * w and y - .08 * h <= cy <= y + 1.08 * h):
+                    and x + .93 * w < cx < x + 1.15 * w and y <= cy <= y + h):
                 found.append(cy)
         if found:
             break
@@ -67,6 +67,10 @@ def selfcheck():
     d.rectangle([270, 20, 273, 380], fill="black")  # the frame, 4 px right of the dot
     d.rectangle([150, 250, 390, 252], fill="black")  # a rule just under it
     assert dot_turn(im, box, flipped=False) == "w"
+    # a round letter of the title or text line just above the board ('a' of 'La case', Française t2 p1) is no dot: the dot is level with a rank
+    im = Image.new("RGB", (400, 400), "white")
+    ImageDraw.Draw(im).ellipse([250, 34, 264, 48], fill="black")
+    assert dot_turn(im, box, flipped=False) is None
     print("trait self-check ok")
 
 

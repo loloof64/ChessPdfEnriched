@@ -229,20 +229,22 @@ def _stray_close(toks, reach=60):
     return None
 
 
-def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None):
+def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None, near=None):
     """[{san, fen, ok, depth, ply, raw}] ; mainline + variations. Stops a line at its first illegal move.
     `anchors`: piece placements of diagrams. A move number that does not follow the board (or follows a dead line) may restart
     the game from one of them (the first `own` are the page's own diagrams, preferred on ties; side to move and move number come from the printed number) when that makes the next moves legal.
-    `prev`: the position before `start` (a page that begins with a variation of the previous page's last move needs it)."""
+    `prev`: the position before `start` (a page that begins with a variation of the previous page's last move needs it).
+    `near(offset)`: indices into `anchors` of the diagram printed just above the text at that offset (the page layout), or None."""
     if toks is None:
         toks = tokens(text, lang)
         if (c := _stray_close(toks)) is not None:  # the variation before the stray ']' probably goes on: keep that reading when it is better
-            alt = replay(text, start, lang, anchors, own, toks[:c] + [("prose", "", toks[c][2], toks[c][3])] + toks[c + 1:], prev)
-            plain = replay(text, start, lang, anchors, own, toks, prev)
+            alt = replay(text, start, lang, anchors, own, toks[:c] + [("prose", "", toks[c][2], toks[c][3])] + toks[c + 1:], prev, near)
+            plain = replay(text, start, lang, anchors, own, toks, prev, near)
             bad = lambda ms: sum(not m["ok"] for m in ms)
             return alt if (bad(alt), -len(alt)) < (bad(plain), -len(plain)) else plain
     _, table, pieces = _lang(lang)
     board, before_last = chess.Board(start) if start else chess.Board(), chess.Board(prev) if prev else None
+    start_none = not start
     stack, moves = [], []
     # runs of tokens without prose between them: a run is trusted if it holds a move number
     i = 0
@@ -302,6 +304,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None)
             # move that was also legal before the last one ('1.Da3#' then, in the next exercise, '1.Fd5+'); a diagram that replays far more wins)
             if mismatch and (alt_of_last or dead or not _skipped_move(board, to_san(toks[idx + 1][1], table), toks, idx + 1, val, table)):
                 cur = future(before_last, idx) if alt_of_last else 0 if dead else future(board, idx)
+                if start_none and board.ply() == 0 and (n, black) != (1, False):
+                    cur = 0  # no start position was found: the initial position is only a default, not the game the number belongs to
                 found, found_idx = [], []  # (score, board, mention) of every candidate start that beats the current board, and its anchor index
                 starts = ([chess.STARTING_BOARD_FEN] if n == 1 and not black else [])
                 for ai, fen in enumerate(starts + list(anchors)):
@@ -318,6 +322,9 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None)
                     if idx + 2 < len(toks) and _shows(after, toks[idx + 1][1], black, table) and (score := future(after, idx + 2) + 1) > cur:
                         found.append((score, after, idx + 1)); found_idx.append(ai - len(starts))
                 if found:
+                    # (only for a number that does not follow the board: in a game, an OCR misread under a diagram must not take the game back there)
+                    jump = (board.fullmove_number, board.turn == chess.BLACK) != (n, black)
+                    above = (near(toks[idx][2]) or set()) & set(range(own)) if near and jump else set()
                     top = max(f[0] for f in found)
                     best, mention = next((f[1], f[2]) for f in found if f[0] == top)
                     # a single legal move proves little (many diagrams allow it): believe it only when exactly one diagram does
@@ -325,9 +332,10 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None)
                     played = any(m["ok"] and m["depth"] == 0 for m in moves)  # in the middle of a page the game is not abandoned for a position that
                     if alt_of_last and (cur > 2 or top < cur + 3):
                         pass  # the alternative to the last move stays when it goes on legally ('Si 3.Rh6 ...'): it is dropped only when it dies at once
-                    elif top >= (3 if played else 2) or (not played and (len(tops) == 1 or sum(found_idx[i] < own for i in tops) == 1)):  # allows 1-2 moves
+                    elif (top >= (3 if played else 2) or (not played and (len(tops) == 1 or sum(found_idx[i] < own for i in tops) == 1))  # allows 1-2 moves
+                          or above & {found_idx[i] for i in tops}):  # ... or the move is printed right under one of the diagrams that allow it
                         if top < 2 and len(tops) > 1:
-                            best, mention = next(found[i][1:] for i in tops if found_idx[i] < own)
+                            best, mention = next(found[i][1:] for i in tops if (found_idx[i] in above if above else found_idx[i] < own))
                         board, before_last, dead, stack, implicit, skip_move = best, None, False, [], set(), mention
         if kind == "num" and dead and idx + 1 < len(toks) and toks[idx + 1][0] == "move":
             # after an illegal move (often an alternative given in prose without brackets: 'Si 24.Fxd5 ...') resume at the next move
@@ -648,6 +656,12 @@ def selfcheck():
     decoy = "6k1/4bppp/2p5/3p4/P2P4/2N1P3/5PPP/6K1"
     r = replay("1.e4 e5 2.Cf3 Cc6 Les Noirs peuvent bloquer la colonne b par Fb4. 1...Fb4", None, "fr", [decoy, d3, d4], own=3)
     assert all(m["ok"] for m in r) and r[-1]["fen"].split()[0] == d4, r[-1]
+    # two diagrams, each with one move cited under it (Position critique 1 p9): '9. e4' must not be played from the initial position, and
+    # '20. a4', legal from both diagrams, starts from the diagram printed just above it (`near`: the layout)
+    d1, d2 = "r1bqkb1r/pp2pp1p/2n3p1/3p4/3P1B2/1QP2N2/P3PPPP/R3KB1R", "2rq1rk1/4bp1p/p3p1p1/np1b4/3PNB2/2PB1P2/P3Q1PP/2RR2K1"
+    t = "1. Position critique. Ils proposent au prochain coup 9. e4 !? 2. Position critique. Ils proposent au prochain coup 20. a4 !?"
+    r = replay(t, None, "fr", [d1, d2], own=2, near=lambda off: {0} if off < t.index("2. Pos") else {1})
+    assert all(m["ok"] for m in r) and len(r) == 2 and r[0]["before"].split()[0] == d1 and r[1]["before"].split()[0] == d2, r
     print("moves.py self-check ok")
 
 

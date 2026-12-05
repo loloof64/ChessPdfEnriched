@@ -870,11 +870,11 @@ def main():
             replays[n], starts[n], start_fens[n], prevs[n] = (replay(texts[n], fen, a.lang, prev=prev) if fen else []), src, fen, prev
     # exercise-style pages: each passage starts from a diagram of the book, not from the initial position. Pages whose replay fails
     # (or finds nothing) are replayed with the boards of the nearby diagrams as candidate restart positions (see moves.replay)
-    model, base, boards = None, None, {}
+    model, base, boards, board_boxes = None, None, {}, {}
     def boards_of(p, pb):
         nonlocal model, base
         if p not in boards:
-            boards[p], page_img = [], Image.open(pngs[p]).convert("RGB")
+            boards[p], board_boxes[p], page_img = [], [], Image.open(pngs[p]).convert("RGB")
             figs = [b for b in blocks[p] if b["block_label"] in FIGURE]
             for k, b in enumerate(figs, 1):
                 pb.note(f"page {p}: diagram {k}/{len(figs)}")
@@ -887,13 +887,27 @@ def main():
                 if r:
                     boards[p].append(r[0].board_fen())
                     boards[p] += [f for f in alt_readings((model, base), onwhite(im), flip=flip) if f not in boards[p]]  # the best crop may be a cell off
+                    board_boxes[p] += [b["block_bbox"]] * (len(boards[p]) - len(board_boxes[p]))
         return boards[p]
+    def near_of(p):
+        """near(offset) for moves.replay: indices of the page's boards of the diagram printed just above the text block holding that offset."""
+        tb, offs, o = text_blocks(blocks[p]), [], 0
+        for b in tb:
+            offs.append(o); o += len(b["block_content"]) + 1
+        def near(off):
+            x0, y0, x1, _ = tb[max(i for i, a in enumerate(offs) if a <= off)]["block_bbox"]
+            above = [bx for bx in board_boxes[p] if bx[3] <= y0 + 5 and min(x1, bx[2]) > max(x0, bx[0])]  # (same column)
+            if not above:
+                return None
+            best = max(above, key=lambda bx: bx[3])
+            return {i for i, bx in enumerate(board_boxes[p]) if iou(bx, best) > .9}
+        return near
     pb = bar([n for n in pages if has_moves(texts[n], a.lang) and (not replays[n] or not all(m["ok"] for m in replays[n]))], "Moves from diagrams")
     for n in pb:
         if has_moves(texts[n], a.lang) and (not replays[n] or not all(m["ok"] for m in replays[n])):
             anchors = [f for p in sorted((q for q in pages if abs(q - n) <= 2), key=lambda q: abs(q - n)) for f in boards_of(p, pb)]
             if anchors:
-                better = replay(texts[n], start_fens[n], a.lang, anchors, own=len(boards_of(n, pb)), prev=prevs[n])
+                better = replay(texts[n], start_fens[n], a.lang, anchors, own=len(boards_of(n, pb)), prev=prevs[n], near=near_of(n))
                 if sum(m["ok"] for m in better) > sum(m["ok"] for m in replays[n]):
                     replays[n] = better
                     starts[n] = starts[n] or "diagram positions"

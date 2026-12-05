@@ -9,6 +9,8 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 
 ### Conversion
 
+- Moves: a move cited alone under a diagram (`Coup proposé : 30. Rh2!`) starts from the diagram printed just above it when several diagrams allow it, and is no longer played from the initial position (Position critique 1 p8-p10, Position critique 4 p5, p7, p11).
+- Diagrams: the side-to-move dot is only looked for level with the board, not in the title or text line above it (wrong side in Française t1 p6 and t2 p1; 8 more diagrams now get their dot).
 - Diagram reader: new fine-tuned weights (release `weights-5`): a hatched diagram whose Black queen on b6 was dropped (Position critique 5 p5) is read right, so its page replays to the end.
 - Moves: a short later block (a phrase that recurs) no longer cuts a block unless it ends it (`... des Dames. Rc7` lost its move).
 - Diagrams: a board the OCR did not see (inside a page-sized table) is found from the page's ink and read (Position critique 6 p6: 3 illegal moves, now 0; Réseau de mat 2 p3: 6 boards). A diagram a passage starts from is no longer snapped to the position after its first move.
