@@ -1,8 +1,8 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# État au 24 nov. 2026 (fin de session) : à lire en premier
+# État au 5 déc. 2026 : à lire en premier
 
-Tout est committé (dernier commit `b5b3f56`), aucun tag posé par Claude (Laurent tague lui-même). Les sections plus bas sont l'historique des
+Tout est committé, aucun tag posé par Claude (Laurent tague lui-même). Les sections plus bas sont l'historique des
 étapes (nov. 2026) : utiles pour comprendre un module, pas pour savoir où on en est.
 
 ## Poids des diagrammes
@@ -27,10 +27,16 @@ Attaque de la minorité 1-3.
 - Pages : `column_order` coupe les colonnes au milieu de l'étendue du texte (pas de la page) ; un bloc OCR « algorithm » est du texte.
 - Diagrammes : une image vide est remplacée par la page, une image contenant plusieurs plateaux est découpée en quarts (calés sur le cadre).
 
-## À faire en premier (demandé par Laurent le 24 nov. 2026)
-Passe de régression complète sur les 35 livres en cache avec le code final (dernier commit de code : `606dba5`) : ~30 min (mesuré : 31 min), annoncer la durée avant.
-Comparer, par page, coups et coups illégaux, ET les FEN des diagrammes (pas seulement les logs : les lignes « start: » / « NO START POSITION » doivent être prises en compte),
-contre l'ancien code ou les logs de référence. Pièges rencontrés : `pkill -f` tue sa propre commande ; un script détaché doit utiliser `setsid nohup`.
+## Passe de confirmation faite le 5 déc. 2026 (code `f8edf56`)
+35 livres, 28 min, aucun plantage : 11 549 coups, 2 illégaux (Position critique 1 p9 « 20. a4 !? », Petit centre p5 « f5 », déjà illégal
+dans le livre livré). Script de comparaison : par page, coups, coups illégaux et FEN des diagrammes contre `~/Documents/Echecs/chessbooks`.
+Pièges : `pkill -f` tue sa propre commande ; un script détaché doit utiliser `setsid nohup`.
+
+## Problèmes ouverts (à proposer à Laurent)
+- Position critique 1 p9 : coups cités seuls (« 9. e4 !? », « 20. a4 !? ») : il faut le numéro de coup de la partie du diagramme.
+- Najdorf t1 p2/p3 : un coup perdu par page (d5, b5).
+- Trait faux : Française t1 p6, Française t2 p1.
+- Diagrammes mal lus, à ajouter à `HAND` puis réentraîner (~40 min, demander) : Attaque de la minorité 2 p2_d6, Hérisson t2 p1_d1, Tour contre pion p7_d3.
 
 ## Suite (ordre de Laurent)
 1. Convertir d'autres livres de Fabrice (notation française). Objectif : sortie sans erreur dès la première passe ; si c'est le cas, passer à l'étape 2.
