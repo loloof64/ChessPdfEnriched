@@ -40,6 +40,13 @@ Pièges : `pkill -f` tue sa propre commande ; un script détaché doit utiliser 
   La passe des 35 livres sur les graines 0 et 1 corrige les trois diagrammes mais en abîme d'autres : garder `weights-5`.
   Le TOTAL de `finetune_real.py` ne suffit donc pas à juger un essai.
 
+- Position critique 6 p6_d1 : diagramme lu décalé (lecture juste : `8/6rk/3Qb1r1/Pp1p1p2/1P3R1P/4qBP1/6RK/8`).
+- Pourquoi les réentraînements abîment des diagrammes : les 9 dégradés examinés ne sont pas dans les exemples étiquetés, et l'autocrop se trompe souvent
+  sur ces images ; le choix du cadrage repose alors sur la confiance moyenne (~0,95-0,99 pour un mauvais cadrage), qui bascule d'un poids à l'autre.
+- Essai REJETÉ (5 déc.) : détecter le cadre imprimé (`work/frame/frame.py`, trouvé sur 302/352 diagrammes). Lu en premier, il répare 1 diagramme et en
+  abîme 6 ; seulement quand il contredit l'autocrop, il en répare 1 et en abîme 3 : un cadrage cadre juste et confiant coupe la recherche fine qui
+  trouvait mieux. Piste : le cadre comme candidat noté parmi les autres, jamais comme arrêt de la recherche.
+
 ## Suite (ordre de Laurent)
 1. Convertir d'autres livres de Fabrice (notation française). Objectif : sortie sans erreur dès la première passe ; si c'est le cas, passer à l'étape 2.
 2. Plus tard : livres en notation textuelle ANGLAISE (`--lang en`, jamais testé sur un vrai livre).
