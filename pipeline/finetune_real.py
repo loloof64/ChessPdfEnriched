@@ -33,7 +33,11 @@ HAND = {("si4", "p1_d2"): "rnbq1rk1/ppp2pbp/5np1/4p3/2P1P3/2N2N2/PP2BPPP/R1BQK2R
         # hatched board with Black's pieces only (the Hedgehog set-up): the weights-3 model invents white pieces
         ("structure_herisson_1", "p1_d1"): "2r1r1k1/1bqnbppp/pp1ppn2/8/8/8/8/8",
         # hatched board: the weights-4 model drops Black's queen on b6 (confidence 1.0), so the page replays from a wrong board
-        ("position_critique_5", "p5_d1"): "r3k2r/pp1np1bp/1qp1b1p1/4Pp2/3PpP2/P3B2P/1PPN2P1/1RQ1KB1R"}
+        ("position_critique_5", "p5_d1"): "r3k2r/pp1np1bp/1qp1b1p1/4Pp2/3PpP2/P3B2P/1PPN2P1/1RQ1KB1R",
+        # weights-5 misreads: a rook on the highlighted a5 (arrow), Black's rook on e8 dropped (hatched board), the board read a file off
+        ("attaque_minorite_2", "p2_d6"): "6k1/p7/Pp6/2p5/2P5/8/8/6K1",
+        ("structure_herisson_2", "p1_d1"): "2r1r1k1/1bqnbppp/pp1ppn2/8/1PP1P3/P4P2/6PP/6K1",
+        ("TourContrePion", "p7_d3"): "8/4K3/8/3pk3/3R4/8/8/8"}
 ROT = lambda b: b.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb)))
 
 
@@ -109,9 +113,10 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--weights", default="work/fenify-ft.pt")
     ap.add_argument("--out", default="work/fenify-ft2.pt")
+    ap.add_argument("--seed", type=int, default=0, help="another seed gives another run (training is noisy: compare the TOTAL lines)")
     a = ap.parse_args()
-    rng = random.Random(0)
-    torch.manual_seed(0)
+    rng = random.Random(a.seed)
+    torch.manual_seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     samples = [s for s in load(a.books, a.extra)]
     print(len(samples), "labelled diagrams from", len({s[0] for s in samples}), "books", flush=True)

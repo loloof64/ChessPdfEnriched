@@ -33,10 +33,12 @@ dans le livre livré). Script de comparaison : par page, coups, coups illégaux 
 Pièges : `pkill -f` tue sa propre commande ; un script détaché doit utiliser `setsid nohup`.
 
 ## Problèmes ouverts (à proposer à Laurent)
-- Position critique 1 p9 : coups cités seuls (« 9. e4 !? », « 20. a4 !? ») : il faut le numéro de coup de la partie du diagramme.
-- Najdorf t1 p2/p3 : un coup perdu par page (d5, b5).
-- Trait faux : Française t1 p6, Française t2 p1.
-- Diagrammes mal lus, à ajouter à `HAND` puis réentraîner (~40 min, demander) : Attaque de la minorité 2 p2_d6, Hérisson t2 p1_d1, Tour contre pion p7_d3.
+- Corrigés le 5 déc. (`7489545`) : coups cités seuls sous un diagramme (Position critique 1 p8-p10, 4 p5/p7/p11), trait de Française t1 p6 et t2 p1.
+  Les « coups perdus » de Najdorf t1 p2/p3 étaient de faux coups pris dans la prose : rien à corriger.
+- Diagrammes mal lus par `weights-5` : Attaque de la minorité 2 p2_d6, Hérisson t2 p1_d1, Tour contre pion p7_d3 (ajoutés à `HAND`).
+- Réentraînement du 5 déc. REJETÉ (graine 0 puis `--seed 1/2/3`, TOTAL 28/25/27/27 contre 28 pour `weights-5` sur les mêmes 337 diagrammes).
+  La passe des 35 livres sur les graines 0 et 1 corrige les trois diagrammes mais en abîme d'autres : garder `weights-5`.
+  Le TOTAL de `finetune_real.py` ne suffit donc pas à juger un essai.
 
 ## Suite (ordre de Laurent)
 1. Convertir d'autres livres de Fabrice (notation française). Objectif : sortie sans erreur dès la première passe ; si c'est le cas, passer à l'étape 2.
