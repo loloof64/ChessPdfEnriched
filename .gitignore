@@ -29,3 +29,4 @@ test/render/
 
 # editor settings
 .vscode/
+pipeline/truth/

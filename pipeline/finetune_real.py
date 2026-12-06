@@ -37,7 +37,10 @@ HAND = {("si4", "p1_d2"): "rnbq1rk1/ppp2pbp/5np1/4p3/2P1P3/2N2N2/PP2BPPP/R1BQK2R
         # weights-5 misreads: a rook on the highlighted a5 (arrow), Black's rook on e8 dropped (hatched board), the board read a file off
         ("attaque_minorite_2", "p2_d6"): "6k1/p7/Pp6/2p5/2P5/8/8/6K1",
         ("structure_herisson_2", "p1_d1"): "2r1r1k1/1bqnbppp/pp1ppn2/8/1PP1P3/P4P2/6PP/6K1",
-        ("TourContrePion", "p7_d3"): "8/4K3/8/3pk3/3R4/8/8/8"}
+        ("TourContrePion", "p7_d3"): "8/4K3/8/3pk3/3R4/8/8/8",
+        # Position critique 7 (6 Dec): a knight on d3 read as a pawn; a queen invented on d2 under the arrow's tail
+        ("position_critique_7", "p3_d1"): "1r1q1rk1/1b3p1p/pp3Qp1/3B4/3NP3/3n4/P4PPP/2R2RK1",
+        ("position_critique_7", "p5_d1"): "r1br4/2qn1pbk/1ppQ1npp/p3p3/P3P3/2N1BNPP/1PP2PB1/R2R2K1"}
 ROT = lambda b: b.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb)))
 
 
