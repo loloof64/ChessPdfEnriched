@@ -40,6 +40,9 @@ HAND = {("si4", "p1_d2"): "rnbq1rk1/ppp2pbp/5np1/4p3/2P1P3/2N2N2/PP2BPPP/R1BQK2R
         ("TourContrePion", "p7_d3"): "8/4K3/8/3pk3/3R4/8/8/8",
         # Position critique 7 (6 Dec): a knight on d3 read as a pawn; a queen invented on d2 under the arrow's tail
         ("position_critique_7", "p3_d1"): "1r1q1rk1/1b3p1p/pp3Qp1/3B4/3NP3/3n4/P4PPP/2R2RK1",
+        # the delivered books had these two snapped to a game position one rank off: the images show the reading below
+        ("TourContrePion", "p5_d1"): "8/8/8/8/3K4/7R/2pk4/8",
+        ("TourContrePion", "p7_d9"): "8/8/1KP5/3r4/8/8/8/k7",
         ("position_critique_7", "p5_d1"): "r1br4/2qn1pbk/1ppQ1npp/p3p3/P3P3/2N1BNPP/1PP2PB1/R2R2K1"}
 ROT = lambda b: b.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb)))
 
