@@ -1,5 +1,49 @@
 # Prochaine session : nouveaux livres de Fabrice
 
+# À lire en tout premier (6 déc. 2026, fin de session) : continuer sur les 7 diagrammes
+
+Consigne de Laurent : « il faudra poursuivre sur les 7 diagrammes ». Priorité absolue : ne pas cumuler d'erreurs (chaque changement se mesure, rien ne casse).
+Condition posée par Laurent avant la notation anglaise : tous les livres français doivent passer du premier coup, anciens compris.
+
+## Outil de mesure (nouveau, commité `ae8cda0`)
+- `pipeline/eval_diagrams.py` : lit 362 diagrammes de position connue (dossier `pipeline/truth/`, hors git, se reconstruit avec `--build` depuis les
+  `.chessbook` livrés + `HAND` de `finetune_real.py`) et imprime FIXED / BROKEN / CHANGED / wrong contre le passage précédent (`truth/last.json`).
+  Lecture « vision pure » : pas de positions de parties vers lesquelles s'aligner, orientation prise de la référence.
+- Durée : **~2,5 min** avec le cache des plateaux (`truth/autocrop_cache`). Le premier passage, ou tout passage après avoir MODIFIÉ `autocrop.py`
+  (son hachage vide le cache), prend ~22 min. C'est pour cela que `parity.py` est un fichier à part : ne pas toucher `autocrop.py` sans raison.
+- Lancer depuis `pipeline/` : `.venv/bin/python eval_diagrams.py --jobs 6` (6 processus ; ne pas lancer deux copies).
+- PIÈGE : la référence vient en partie des livres livrés (`matches_move`), donc circulaire quand la lecture avait été ramenée de force à une position de la
+  partie : Tour contre pion p5_d1 et p7_d9 étaient faux dans la référence (corrigés dans `HAND`, `9715b90`). Si un « wrong » paraît absurde, regarder
+  l'image avant d'accuser le lecteur.
+
+## Correctif fait (commité `ee5fb8d`)
+`parity.py` : un plateau imprimé a ses coins bas-gauche et haut-droite SOMBRES (a1 et h8). Un cadrage dont le bas-gauche est clair est décalé d'une case :
+`_read_diagram` l'écarte (`first_off` rend la lecture « faible », la recherche fine ne regarde que les cadrages de bonne couleur). Mesure : 20 faux → 9 → **7**
+(après correction de la référence), 0 diagramme abîmé. Passe des 36 livres : 11 832 coups, 1 illégal, identique à avant.
+
+## Les 7 diagrammes faux restants (une case chacune, `eval_diagrams.py` les liste « wrong »)
+1. Pièce INVENTÉE sous une flèche / surbrillance : Position critique 7 p5_d1 (dame fantôme d2, départ de flèche jaune), Position critique 7 p5_d2 (idem d2),
+   Position critique 1 p7_d2 (pion b4), Attaque de la minorité 2 p2_d6 (tour a5, case surlignée).
+2. Mauvais TYPE : Position critique 7 p3_d1 (cavalier noir d3 lu pion ; le cavalier porte une flèche rouge).
+3. Pièce PERDUE sur plateau hachuré : Hérisson 1 p1_d1 (roi e1) et Hérisson 2 p1_d1 (tour e8).
+Essais déjà faits, NE PAS refaire : tester si la case contient de l'encre (cases lues « pièce » mais vides) ne sépare pas les fantômes des vraies pièces
+blanches (traits fins) ; choisir le cadrage par la marge (anneau extérieur sans damier) ou par la confiance seule abîme ~100 diagrammes ; réentraîner
+(5 déc.) répare ces cas mais en abîme d'autres.
+Piste à essayer (mesurer d'abord) : relire la case douteuse sur l'image où `neutralize.py` a effacé flèches et surbrillances (`eval_fen.py` et
+`work/try_neutralize.py` contiennent un essai ancien : relire son verdict avant) ; ou retenir la lecture sur image neutralisée seulement pour les cases
+où les deux lectures divergent ET où la zone touche une couleur vive (`vivid_share`). Critère de succès : `eval_diagrams.py` sans BROKEN, puis passe
+des 36 livres (`work/frame/regress.py`, ~30 min) identique ou meilleure.
+
+## Position critique 7 (converti le 6 déc., fichier livré non régénéré)
+`~/Documents/Echecs/chessbooks/strategie/methode/PositionCritique/position_critique_7.chessbook` (titre réel « Master Class : Échange des dames (tome 2) »,
+8 pages). Coups parfaits (168 + 109, 0 illégal). Diagrammes faux dans le fichier livré : p3_d1 (cavalier d3 lu pion) et p5_d1 (dame fantôme d2).
+À régénérer APRÈS correction des 7 diagrammes (même chemin et même nom, avec les images de pages). Les tomes 8 à 12 existent dans
+`~/Documents/Echecs/Ebooks/DeFabrice/Strategie/PositionCritique/` et ne sont pas convertis.
+
+## Passes de vérification
+Faite le 6 déc. (avant et après le correctif) : 36 livres, 11 832 coups, 1 illégal, 0 plantage. Laurent avait donné le feu vert pour ces passes ;
+il demande d'être prévenu de la fin.
+
 # État au 5 déc. 2026 : à lire en premier
 
 Tout est committé, aucun tag posé par Claude (Laurent tague lui-même). Les sections plus bas sont l'historique des
