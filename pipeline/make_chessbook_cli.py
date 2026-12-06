@@ -30,6 +30,7 @@ from PIL import Image
 
 import autocrop
 from autocrop import candidate_boxes, find_board
+from parity import parity
 from export_chessbook import FIGURE, KEEP, column_order, joined_text, page_data, text_blocks
 from moves import replay, tokens
 from trait import dot_turn
@@ -645,6 +646,10 @@ def _read_diagram(model, im, known=frozenset(), flip=None, min_score=MIN_BOARD_S
     if box[4] < min_score or is_split(im, box[:4]):
         return None
     first = candidate_boxes(im)
+    grey = np.asarray(im.convert("L"), float)
+    right = lambda b: parity(grey, b) > 0
+    first_off = not right(first[0])  # the checkerboard has the wrong colours: a cell off the real board, whatever the model says of it
+    first = [b for b in first if right(b)] or first
     reads = read_boxes(model, im, first)
     best = reads[0]
     in_known = lambda r: orient_as(r[0], flip)[0].board_fen() in known
@@ -660,7 +665,7 @@ def _read_diagram(model, im, known=frozenset(), flip=None, min_score=MIN_BOARD_S
             if found and (not plausible or any(squares_apart(r[0], best[0]) <= 4 for r in found)):
                 break
         hit = choose_hit(best, hits)
-    weak = issues(best[0]) or best[1] < CONFIDENT
+    weak = issues(best[0]) or best[1] < CONFIDENT or first_off
     if (hit is None or hit is not best) and weak:
         # the best square's reading is not a legal-looking position (no king, pawns on the back rank...) or not a confident one: the autocrop is probably
         # off by a few pixels. Take the most confident plausible reading around it.
@@ -668,7 +673,7 @@ def _read_diagram(model, im, known=frozenset(), flip=None, min_score=MIN_BOARD_S
         pool, bases = [], [first[0], find_board(im, .8)[:4]]
         for base in dict.fromkeys(bases):
             for i in range(0, len(dense := dense_boxes(im, base)), 64):
-                pool += [r for r in read_boxes(model, im, dense[i:i + 64]) if not issues(r[0])]
+                pool += [r for r in read_boxes(model, im, dense[i:i + 64]) if not issues(r[0]) and right(r[2])]
         if pool and (best_pool := max(pool, key=lambda r: r[1])):
             if hit is None:
                 if issues(best[0]) or best_pool[1] > best[1]:
