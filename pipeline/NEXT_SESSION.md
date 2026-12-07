@@ -1,6 +1,24 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (6 déc. 2026, fin de session) : continuer sur les 7 diagrammes
+# À lire en tout premier (7 déc. 2026, fin de session) : passe des 36 livres, puis Hérisson 2
+
+1. **Lancer la passe des 36 livres** (`work/frame/regress.py`, ~30 min ; Laurent l'a reportée à cette session) pour valider le correctif des flèches
+   ci-dessous : elle doit être identique ou meilleure que celle du 6 déc. (11 832 coups, 1 illégal, `work/frame/regress.txt`). Lancement détaché
+   (`setsid nohup`) ou en arrière-plan refusé le 7 déc. par le classifieur de permissions : demander à Laurent de lancer ou d'autoriser.
+2. **Hérisson 2 p1_d1 : tour noire e8 perdue** (décision de Laurent : à corriger). Le modèle affiné lit e8 vide à 0,81 sur l'image brute, à 0,66 sur
+   l'image aplatie (`flatten`) au même cadrage ; le modèle de base la voit vide à 0,997. `_read_diagram(ft, flatten(im))` trouve la tour (0,9978),
+   mais avec SON cadrage : hasard du cadrage, pas une piste. Une règle « case hésitante en brut, nette en aplati » répare 0 diagramme (mesuré, 362).
+3. Puis régénérer Position critique 7 (voir plus bas) et convertir les tomes 8 à 12.
+
+## Fait le 7 déc. (non validé par la passe des 36 livres)
+- `make_chessbook_cli.clear_arrows` : une case traversée par une flèche ou une surbrillance (`arrow_shares` > `ARROW_SQUARE` = 1 %, pixels vifs
+  OU rouge foncé à vert ≈ bleu, le bois ayant plus de vert que de bleu) et que le modèle affiné lit autrement sur l'image `neutralize`-ée prend
+  cette seconde lecture. Mesure : 7 faux → 2, 0 abîmé ; seuils .005 à .03 équivalents, .001 abîme 7 diagrammes. Mesurer avec la part de pixels
+  modifiés par `neutralize` à la place abîme 12 diagrammes (neutralize retouche aussi des pièces) : ne pas refaire.
+- Hérisson 1 p1_d1 : décision de Laurent, l'ajout du roi blanc absent (`add_missing_king`) est voulu. `eval_diagrams.py` applique la même règle à la
+  référence : il ne reste qu'UN diagramme faux (Hérisson 2).
+
+# Archive : 6 déc. 2026, continuer sur les 7 diagrammes
 
 Consigne de Laurent : « il faudra poursuivre sur les 7 diagrammes ». Priorité absolue : ne pas cumuler d'erreurs (chaque changement se mesure, rien ne casse).
 Condition posée par Laurent avant la notation anglaise : tous les livres français doivent passer du premier coup, anciens compris.

@@ -63,10 +63,11 @@ def run(weights, base_weights, jobs):
         out = dict(pool.map(_read, [(k, t["flipped"]) for k, t in truth.items()], chunksize=4))
     last = TRUTH / "last.json"
     prev = json.loads(last.read_text()) if last.exists() else {}
-    err = {k: (wrong(chess.Board(o + " w - - 0 1"), chess.Board(truth[k]["fen"] + " w - - 0 1")) if o else 64) for k, o in out.items()}
+    from plausibility import add_missing_king  # (the reader gives a one-army diagram the other king on purpose: the truth gets it too)
+    err = {k: (wrong(chess.Board(o + " w - - 0 1"), add_missing_king(chess.Board(truth[k]["fen"] + " w - - 0 1"))) if o else 64) for k, o in out.items()}
     for k in sorted(out):
         if k in prev and prev[k] != out[k]:
-            was = prev[k] == truth[k]["fen"]
+            was = not wrong(chess.Board(prev[k] + " w - - 0 1"), add_missing_king(chess.Board(truth[k]["fen"] + " w - - 0 1"))) if prev[k] else False
             print(("BROKEN " if was else "CHANGED" if err[k] else "FIXED  "), k, f"({err[k]} squares wrong)")
     for k in sorted(err):
         if err[k]:

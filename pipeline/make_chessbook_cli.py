@@ -30,6 +30,7 @@ from PIL import Image
 
 import autocrop
 from autocrop import candidate_boxes, find_board
+from neutralize import neutralize
 from parity import parity
 from export_chessbook import FIGURE, KEEP, column_order, joined_text, page_data, text_blocks
 from moves import replay, tokens
@@ -48,6 +49,7 @@ WEAK_BOARD_SCORE = 3.0  # below it, a board found in a slightly off-square pictu
 MISSED_BOARD_SCORE = 2.0  # same score, for a picture that is only a candidate (missed_boards)
 SPARSE_BOARD_SCORE = 3.3  # below this checkerboard score, a reading with few pieces is a logo (measured on 35 books: logos <= 3.08 and <= 9 pieces,
 MIN_SPARSE_PIECES = 12  # real boards scoring that low are full positions, >= 17 pieces; sparse endgame diagrams score 6+)
+ARROW_SQUARE = .01  # share of arrow pixels above which a square is re-read on the picture with its arrows erased (measured on 362 diagrams: .005-.03 fix 5, break none)
 FLATTEN_MARGIN = .005  # how much surer the reading of the flattened picture must be to replace a reading (both are often ~1.0)
 MIN_BOARD_SCORE = 2.5  # autocrop checkerboard score: logos < 1, small screenshot boards 3-5, real diagrams 6+
 HERE = Path(__file__).parent
@@ -404,6 +406,37 @@ def vivid_share(im):
     return float((((mx - mn) / np.maximum(mx, 1) > .75) & (mx > 200)).mean())
 
 
+def arrow_shares(im):
+    """Per square (0 = a1 as displayed), the larger share of arrow pixels of two kinds: bright saturated (yellow arrows, highlights; vivid_share)
+    and dark red (green and blue equally low, where the wood of dark squares has clearly more green than blue)."""
+    t = np.asarray(im.convert("RGB")).astype(float)
+    r, g, b = t[..., 0], t[..., 1], t[..., 2]
+    mx, mn = t.max(2), t.min(2)
+    h, w = r.shape
+    out = []
+    for m in (((mx - mn) / np.maximum(mx, 1) > .75) & (mx > 200), (r > 90) & (g < .45 * r) & (np.abs(g - b) < .15 * r)):
+        out.append([float(m[int((7 - s // 8) * h / 8):int((8 - s // 8) * h / 8), int((s % 8) * w / 8):int((s % 8 + 1) * w / 8)].mean()) for s in range(64)])
+    return [max(a, c) for a, c in zip(*out)]
+
+
+def clear_arrows(model, im, r):
+    """The reading `r` (oriented, confidence, flipped, sure, raw, box) with every square that an arrow or highlight crosses (ARROW_SQUARE) and that
+    the fine-tuned model reads differently once arrows and highlights are erased (neutralize) taken from that second reading: the model invents
+    pieces under arrows (Position critique 7 p5: a queen at the foot of a yellow arrow) or misreads a piece an arrow starts from (p3: a knight read pawn)."""
+    oriented, conf, flipped, sure, raw, box = r
+    crop = im.crop(tuple(box))
+    whole = (0, 0, crop.width, crop.height)
+    a, n = (read_boxes(model, c, [whole])[0][0] for c in (crop, neutralize(crop)))
+    oriented, raw = oriented.copy(), raw.copy()
+    for s, share in enumerate(arrow_shares(crop)):
+        if share > ARROW_SQUARE and a.piece_at(s) != n.piece_at(s):
+            for board, q in ((raw, s), (oriented, 63 - s if flipped else s)):  # (upside down: the square turned by 180 degrees)
+                board.remove_piece_at(q)
+                if n.piece_at(s):
+                    board.set_piece_at(q, n.piece_at(s))
+    return oriented, conf, flipped, sure, raw, box
+
+
 def flatten(im, lo=100, hi=230, val=200):
     """The image with every mid-grey pixel set to one grey: the hatching of dark squares (a moire of thin lines, which makes the readers invent or
     recolour pieces) becomes a flat background; outlines (black) and white fills stay."""
@@ -595,6 +628,7 @@ def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=M
                     oriented, flipped, sure = orient_as(raw, flip)
                     r2 = (oriented, r2[1], flipped, sure, raw, r2[5])
                 best = r2
+    best = clear_arrows(model, im, best)
     # (a reading that is not plausible or not confident: up to 4 squares away; one the readers merely disagree on: 2, a printed variation can be 2-3 squares from a game position)
     flawed = issues(best[4]) or best[1] < CONFIDENT
     if known and best[0].board_fen() not in known and (flawed or len({c[0].board_fen() for c in cands}) > 1) and (hit := snap_to_known(cands, known, 4 if flawed else 2)):
