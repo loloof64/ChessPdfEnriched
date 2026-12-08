@@ -11,6 +11,7 @@ Not supported yet: figurine notation (see figurines.py / inline.py spikes in NEX
 """
 import argparse
 import ctypes
+import difflib
 import html
 import json
 import re
@@ -244,7 +245,10 @@ def dedupe(blocks):
                 n = 25 if off == 0 else 60  # (a longer window then: short runs of moves recur between games)
                 at = flat.find(sb[off:off + n]) if len(sb) >= off + n else -1
                 extra = flat[at - off + len(sb):] if at >= 0 else ""  # what follows the repeated text in the block; a SHORT later block ('- Proposition d'échange des Dames') is a phrase that recurs, not an overrun, unless it ends the block
-                if at - off > 0 and (len(sb) >= 60 or len(extra) <= 2):
+                # a later window found: the text before it must be the start of the next block, typos aside (an author repeating one of his
+                # sentences, Position critique 8 p9, is no overrun: the block was cut 4 characters in, losing a whole game)
+                aligned = off == 0 or at < off or difflib.SequenceMatcher(None, flat[at - off:at], sb[:off]).ratio() >= .6
+                if at - off > 0 and aligned and (len(sb) >= 60 or len(extra) <= 2):
                     a["block_content"] = a["block_content"][:idx[at - off]].rstrip()
                     break
                 if at == 0 or at - off == 0:
@@ -815,6 +819,10 @@ def selfcheck():
     c, d = mk("1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 4.Fa4 Cf6 5.0-0 Fe7"), mk("Avec la suite 6.Te1 b5 7.Fb3 d6 8.c3 0-0 9.h3 Ca5")
     dedupe([c, d])
     assert c["block_content"].endswith("Fe7") and d["block_content"].startswith("Avec")  # unrelated blocks are left alone
+    e = mk("8.Cxd4 Fg7 9.f3 j'applique le set-up. FM : Le bilan statique fait apparaître une supériorité blanche au niveau de la structure de pion (avant poste) Les Noirs doivent jouer dynamique. 12.Cde2?!")
+    f = mk("FM : Les blancs n'ont toujours pas roqué. Comme nous le savons déjà, le bilan statique fait apparaître une supériorité blanche au niveau de la structure de pion (avant poste) Les Noirs doivent jouer")
+    dedupe([e, f])
+    assert e["block_content"].endswith("12.Cde2?!"), e["block_content"]  # a sentence the author repeats is no overrun of the next block
     k = chess.Board("8/8/8/1K6/1Q6/8/1p6/2k5 w - - 0 1")  # the position of 'Dame contre pions' diagram 1: White (K, Q) is ABOVE its enemy pawn
     assert orient_as(k, False)[0].board_fen() == "8/8/8/1K6/1Q6/8/1p6/2k5" and orient_as(k, False)[2] is True  # printed coordinates: kept as shown
     assert orient_as(k, True)[0].board_fen() == "5k2/6p1/8/6Q1/6K1/8/8/8"  # shown with Black at the bottom: turned round

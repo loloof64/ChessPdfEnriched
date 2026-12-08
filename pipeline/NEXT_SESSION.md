@@ -1,6 +1,6 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (8 déc. 2026, fin de session) : convertir Position critique 8 à 12
+# À lire en tout premier (8 déc. 2026, fin de session) : régénérer Position critique 8, puis 9 à 12
 
 1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
    Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
@@ -9,7 +9,23 @@
    contre `out_arrows` une seule différence, Hérisson 2 p1_d1 désormais juste). Sortie de référence pour la prochaine passe : `work/frame/out_twins`.
    Commande (progression à l'écran) : `.venv/bin/python work/frame/regress.py work/frame/out_X work/fenify-ft.pt > work/frame/regress_X.txt`
 3. Position critique 7 régénéré par Laurent (GUI) le 8 déc. et validé par lui (p3_d1 cavalier, p5_d1/d2 sans dame fantôme).
-4. **Suivant : convertir Position critique 8 à 12** (`~/Documents/Echecs/Ebooks/DeFabrice/Strategie/PositionCritique/`), un par un, vérifiés.
+4. **Position critique 8 (8 déc., retours de Laurent)** : corrections committées et validées (passe des 36 livres : 12 116 coups, 0 illégal ; seuls
+   changements hors PC8 : Petit centre p5 et Calcul de variantes 2 p2, venus d'une règle de marge depuis retirée, et d'un « passe » dans une variante,
+   depuis interdit ; ces deux pages, reconverties, sont redevenues identiques. Sortie de référence de la prochaine passe : `work/frame/out_pc8`) :
+   - p9, partie perdue après 8.Cxd4 : `dedupe` coupait un bloc parce que le bloc suivant RÉPÈTE une phrase de l'auteur. Une fenêtre trouvée plus loin
+     (off > 0) n'est plus acceptée que si le texte qui la précède ressemble au début du bloc suivant (`difflib` >= 0,6). Test dans `selfcheck`.
+   - p8, « 13...e6!? Suivi de 14...d5!? » : un coup numéroté qui saute exactement un coup adverse, sans coup sauté unique, est joué après un
+     « passe » (coup nul, `after_skipped: "--"`) SEULEMENT dans la ligne principale et s'il termine sa suite de coups. Test dans `moves.selfcheck`.
+     L'application lit la FEN de chaque coup : rien à changer côté Flutter.
+   - Essai rejeté : « une position qui montre déjà le coup ne gagne qu'avec 2 points d'avance » : à l'envers sur Petit centre p5 (le vrai diagramme
+     montre 19...f5, une lecture décalée le joue). Le vrai critère serait lecture principale contre lecture décalée (`alt_readings`), non fait.
+   - p5, 3 diagrammes empilés dans une image (tests 1-3) : NON corrigé (abandonné, temps limité). Le découpeur (`split_boards`, 4 quarts) rate le
+     plateau du milieu ; essai de 9 fenêtres : faux plateaux et plateaux uniques recadrés trop petits (PC2/3/4/8 p2), rejeté. Cause de fond : `find_board`
+     avec min_frac .45 exclut ces plateaux (42 % de la fenêtre) et, sur ces plateaux pâles, s'accroche à des cadrages trop grands même à .3.
+     L'image intégrée est en basse résolution (603 px pour 1255 px de page rendue) ; l'autre image de la page est un calque vide.
+   - p8 contient aussi un faux diagramme (p8_d2, dans le tableau « Position des rois… ») : pas signalé par Laurent, non traité.
+   **Laurent régénère Position critique 8** (p5 restera faux).
+5. **Suivant : convertir Position critique 9 à 12** (`~/Documents/Echecs/Ebooks/DeFabrice/Strategie/PositionCritique/`), un par un, vérifiés.
 
 ## Hérisson 2 (résolu le 8 déc.)
 Tour noire e8 perdue : le modèle lit vide une tour dessinée à l'identique de celle de c8 (petit diagramme, 27 px par case). `fill_twins` : une case lue
