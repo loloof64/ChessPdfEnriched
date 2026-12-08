@@ -229,17 +229,19 @@ def _stray_close(toks, reach=60):
     return None
 
 
-def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None, near=None):
+def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None, near=None, mains=None):
     """[{san, fen, ok, depth, ply, raw}] ; mainline + variations. Stops a line at its first illegal move.
     `anchors`: piece placements of diagrams. A move number that does not follow the board (or follows a dead line) may restart
     the game from one of them (the first `own` are the page's own diagrams, preferred on ties; side to move and move number come from the printed number) when that makes the next moves legal.
     `prev`: the position before `start` (a page that begins with a variation of the previous page's last move needs it).
-    `near(offset)`: indices into `anchors` of the diagram printed just above the text at that offset (the page layout), or None."""
+    `near(offset)`: indices into `anchors` of the diagram printed just above the text at that offset (the page layout), or None.
+    `mains`: the anchors that are the main reading of a diagram (the others are readings of a crop a cell off): when a main reading is a candidate
+    start, another reading beats it only by 2 moves (Position critique 8 p8: a crop a cell off showed 13...e6 already played and won by one move)."""
     if toks is None:
         toks = tokens(text, lang)
         if (c := _stray_close(toks)) is not None:  # the variation before the stray ']' probably goes on: keep that reading when it is better
-            alt = replay(text, start, lang, anchors, own, toks[:c] + [("prose", "", toks[c][2], toks[c][3])] + toks[c + 1:], prev, near)
-            plain = replay(text, start, lang, anchors, own, toks, prev, near)
+            alt = replay(text, start, lang, anchors, own, toks[:c] + [("prose", "", toks[c][2], toks[c][3])] + toks[c + 1:], prev, near, mains)
+            plain = replay(text, start, lang, anchors, own, toks, prev, near, mains)
             bad = lambda ms: sum(not m["ok"] for m in ms)
             return alt if (bad(alt), -len(alt)) < (bad(plain), -len(plain)) else plain
     _, table, pieces = _lang(lang)
@@ -321,6 +323,10 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     after.clean_castling_rights()
                     if idx + 2 < len(toks) and _shows(after, toks[idx + 1][1], black, table) and (score := future(after, idx + 2) + 1) > cur:
                         found.append((score, after, idx + 1)); found_idx.append(ai - len(starts))
+                if mains is not None and any(i >= 0 and anchors[i] in mains for i in found_idx):
+                    top_main = max(f[0] for f, i in zip(found, found_idx) if i >= 0 and anchors[i] in mains)
+                    keep = [k for k, i in enumerate(found_idx) if i < 0 or anchors[i] in mains or found[k][0] >= top_main + 2]
+                    found, found_idx = [found[k] for k in keep], [found_idx[k] for k in keep]
                 if found:
                     # (only for a number that does not follow the board: in a game, an OCR misread under a diagram must not take the game back there)
                     jump = (board.fullmove_number, board.turn == chess.BLACK) != (n, black)
@@ -454,16 +460,6 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     inferred = board.san(skipped[0])
                     board.push(skipped[0])  # not printed in the book: played silently so that the position after the printed move is right
                     mv = skipped[1]
-                elif (n_ := int(toks[idx - 1][1].rstrip("."))) == board.fullmove_number + (board.turn == chess.BLACK) and toks[idx - 1][1].endswith("...") == (board.turn == chess.WHITE):
-                    # one move of the other side left out and no single one fits ('13...e6!? Suivi de 14...d5!?': a plan, White's 14th
-                    # move does not matter): the printed move is played after a pass, as the book shows it. Only when it ends its run of
-                    # moves: moves after it would all be shown in positions missing a move ('2...Cc6 3.Fb5 ...': no guess)
-                    passed = board.copy()
-                    passed.push(chess.Move.null())
-                    # (main line only: inside a variation a pass would keep alive a line the book left, 'Si 2...Fe8 alors 3. Fh5! Fxh5 4. Txh2')
-                    if not stack and (idx + 1 == len(toks) or toks[idx + 1][0] in ("prose", "close")) and _legal(passed, val, table):
-                        inferred, board = "--", passed
-                        mv = board.parse_san(to_san(val, table))
             fixed = False
             if mv is None and not dead:
                 mv = _repair(board, to_san(val, table), toks, idx, table)
@@ -599,9 +595,6 @@ def selfcheck():
     assert ok(t) == ["e4", "e5"]
     t = "1.e4 e5 2...Cc6 3.Fb5"  # too little to tell which move is missing: no guess
     assert ok(t) == ["e4", "e5"]
-    t = "un plan dynamique 13...e6!? Suivi de 14...d5!?"  # a plan: White's 14th move left out on purpose, d5 shown after a pass
-    r = replay(t, "r2r2k1/pp1qppbp/2np1np1/8/2P1P3/1PN1BP2/P3N1PP/2RQK2R b - - 0 13")
-    assert [m["san"] for m in r] == ["e6", "d5"] and all(m["ok"] for m in r) and r[1]["after_skipped"] == "--"
     t = "1.e4 e5 2.Cf3L'attaque est claire. 2...Cc6 3.Fb5"  # a glued word that starts with an elision ('L'attaque') hides nothing
     assert ok(t) == "e4 e5 Nf3 Nc6 Bb5".split()
     t = "1.e4 e5 2.Cf3 Cc6 3.Fb5 [3.Fc4!?] Ce coup est plus solide. Cf6 4.d3 Fc5 5.0-0 d6] 3...a6 4.Fa4"  # ']' too early, then a stray ']'

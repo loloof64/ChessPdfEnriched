@@ -53,6 +53,7 @@ MIN_SPARSE_PIECES = 12  # real boards scoring that low are full positions, >= 17
 ARROW_SQUARE = .01  # share of arrow pixels above which a square is re-read on the picture with its arrows erased (measured on 362 diagrams: .005-.03 fix 5, break none)
 TWIN_NCC = .95  # an empty-read square whose picture correlates this much with a piece-read square of the same colour...
 TWIN_RATIO = 4  # ...and is this many times closer to it (mean pixel difference) than to any empty-read square takes that piece (measured on 362 diagrams: 1 such square, Hérisson 2 p1 e8; next .927 and 3.3)
+ZONE_BOARD_SCORE = 2.0  # checkerboard score of a zone of a multi-board picture that makes it a board (pale tests of Position critique 8 p5: 2.2-3.3)
 FLATTEN_MARGIN = .005  # how much surer the reading of the flattened picture must be to replace a reading (both are often ~1.0)
 MIN_BOARD_SCORE = 2.5  # autocrop checkerboard score: logos < 1, small screenshot boards 3-5, real diagrams 6+
 HERE = Path(__file__).parent
@@ -561,6 +562,41 @@ def snap_to_frame(im, box):
     return best[0] if best[1] > frame_fit(g, box)[1] + .5 else box
 
 
+def zones(ink, x0=0, y0=0, gap=6):
+    """[(x0, y0, x1, y1)] of the parts of `ink` (bool array) that blank lines at least `gap` pixels wide separate: cut into columns, then each
+    column into rows, and so on (an XY-cut)."""
+    for axis in (0, 1):  # 0: blank columns, 1: blank rows
+        runs = []
+        for i, v in enumerate(ink.any(axis=axis)):
+            if v and (not runs or runs[-1][1] is not None):
+                runs.append([i, None])
+            elif not v and runs and runs[-1][1] is None:
+                runs[-1][1] = i
+        if runs and runs[-1][1] is None:
+            runs[-1][1] = ink.shape[1 - axis]
+        merged = []
+        for r in runs:
+            if merged and r[0] - merged[-1][1] < gap:
+                merged[-1][1] = r[1]
+            else:
+                merged.append(r)
+        if len(merged) > 1:
+            return [z for a, b in merged for z in (zones(ink[:, a:b], x0 + a, y0, gap) if axis == 0 else zones(ink[a:b], x0, y0 + a, gap))]
+    ys, xs = np.nonzero(ink)
+    return [(x0 + int(xs.min()), y0 + int(ys.min()), x0 + int(xs.max()) + 1, y0 + int(ys.max()) + 1)] if len(xs) else []
+
+
+def board_zones(im):
+    """Boards of a picture that holds several, found as the square zones between blank lines (frame and dividing lines removed first) that hold a
+    checkerboard filling them: three tests in a column, whose middle one straddles the halves of the picture (Position critique 8 p5)."""
+    ink = np.asarray(im.convert("L")) < 215
+    ink[:, ink.mean(0) > .5] = False  # the frame, the line between the columns, the rule under the header: they join everything
+    ink[ink.mean(1) > .5, :] = False
+    side = min(im.size)
+    return [z for z in zones(ink) if min(z[2] - z[0], z[3] - z[1]) >= .15 * side and .75 <= (z[2] - z[0]) / (z[3] - z[1]) <= 1.33
+            and find_board(im.crop(z), .75)[4] >= ZONE_BOARD_SCORE]  # (a zone is the board and its coordinates: the board fills it)
+
+
 def split_boards(im):
     """[(picture, box in im)] for the boards of a picture that holds several (four tests on one page, two columns of boards): the board
     searched in the four overlapping quarters, kept when it is a clear checkerboard and not a duplicate. Each picture is the board with a
@@ -568,6 +604,9 @@ def split_boards(im):
     W, H = im.size
     if min(W, H) < 500:
         return []
+    if len(found := board_zones(im)) >= 2:  # the zones between blank lines first; otherwise the four quarters
+        return [(im.crop(r), r) for x0, y0, x1, y1 in sorted(found, key=lambda z: (z[0] + z[2] > W, z[1]))  # (column order)
+                for m in [round(min(x1 - x0, y1 - y0) * .06)] for r in [(max(0, x0 - m), max(0, y0 - m), min(W, x1 + m), min(H, y1 + m))]]
     found = []
     for cx in (0, 1):
         for cy in (0, 1):
@@ -958,7 +997,7 @@ def main():
             replays[n], starts[n], start_fens[n], prevs[n] = (replay(texts[n], fen, a.lang, prev=prev) if fen else []), src, fen, prev
     # exercise-style pages: each passage starts from a diagram of the book, not from the initial position. Pages whose replay fails
     # (or finds nothing) are replayed with the boards of the nearby diagrams as candidate restart positions (see moves.replay)
-    model, base, boards, board_boxes = None, None, {}, {}
+    model, base, boards, board_boxes, mains = None, None, {}, {}, set()  # mains: the main reading of each diagram (the others: crops a cell off)
     def boards_of(p, pb):
         nonlocal model, base
         if p not in boards:
@@ -974,6 +1013,7 @@ def main():
                 r = read_diagram(model, onwhite(im), base=base, flip=flip, min_score=b.get("min_score", MIN_BOARD_SCORE))
                 if r:
                     boards[p].append(r[0].board_fen())
+                    mains.add(r[0].board_fen())
                     boards[p] += [f for f in alt_readings((model, base), onwhite(im), flip=flip) if f not in boards[p]]  # the best crop may be a cell off
                     board_boxes[p] += [b["block_bbox"]] * (len(boards[p]) - len(board_boxes[p]))
         return boards[p]
@@ -995,7 +1035,7 @@ def main():
         if has_moves(texts[n], a.lang) and (not replays[n] or not all(m["ok"] for m in replays[n])):
             anchors = [f for p in sorted((q for q in pages if abs(q - n) <= 2), key=lambda q: abs(q - n)) for f in boards_of(p, pb)]
             if anchors:
-                better = replay(texts[n], start_fens[n], a.lang, anchors, own=len(boards_of(n, pb)), prev=prevs[n], near=near_of(n))
+                better = replay(texts[n], start_fens[n], a.lang, anchors, own=len(boards_of(n, pb)), prev=prevs[n], near=near_of(n), mains=mains)
                 if sum(m["ok"] for m in better) > sum(m["ok"] for m in replays[n]):
                     replays[n] = better
                     starts[n] = starts[n] or "diagram positions"
@@ -1047,7 +1087,9 @@ def main():
                 model, base = load_models(a.weights, a.base_weights)
             items = [(im, [x0, y0, x1, y1])]
             if not could_be_board(im):
-                items = [(sub, [x0 + sx0, y0 + sy0, x0 + sx1, y0 + sy1]) for sub, (sx0, sy0, sx1, sy1) in split_boards(im)] or items  # several boards in one picture
+                # (the boxes of the boards are page pixels: an embedded picture of another size is split on the page itself, finer too)
+                src = im if abs(im.width - (x1 - x0)) <= 2 else page_img.crop((x0, y0, x1, y1))
+                items = [(sub, [x0 + sx0, y0 + sy0, x0 + sx1, y0 + sy1]) for sub, (sx0, sy0, sx1, sy1) in split_boards(src)] or items  # several boards in one picture
             for im, (x0, y0, x1, y1) in items:
                 flip = coordinate_flip(page_lines[n], [x0, y0, x1, y1]) if n in page_lines else None
                 r = read_diagram(model, onwhite(im), known, base, flip, b.get("min_score", MIN_BOARD_SCORE))
