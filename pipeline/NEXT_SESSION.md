@@ -1,14 +1,21 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (7 déc. 2026, fin de session) : passe des 36 livres, puis Hérisson 2
+# À lire en tout premier (8 déc. 2026, fin de session) : 2e passe des 36 livres, puis Position critique 7
 
-1. **Lancer la passe des 36 livres** (`work/frame/regress.py`, ~30 min ; Laurent l'a reportée à cette session) pour valider le correctif des flèches
-   ci-dessous : elle doit être identique ou meilleure que celle du 6 déc. (11 832 coups, 1 illégal, `work/frame/regress.txt`). Lancement détaché
-   (`setsid nohup`) ou en arrière-plan refusé le 7 déc. par le classifieur de permissions : demander à Laurent de lancer ou d'autoriser.
-2. **Hérisson 2 p1_d1 : tour noire e8 perdue** (décision de Laurent : à corriger). Le modèle affiné lit e8 vide à 0,81 sur l'image brute, à 0,66 sur
-   l'image aplatie (`flatten`) au même cadrage ; le modèle de base la voit vide à 0,997. `_read_diagram(ft, flatten(im))` trouve la tour (0,9978),
-   mais avec SON cadrage : hasard du cadrage, pas une piste. Une règle « case hésitante en brut, nette en aplati » répare 0 diagramme (mesuré, 362).
+1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
+   Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
+   devenus justes (Attaque de la minorité 1 p2_d5, Attaque de la minorité 2 p2_d1/d4/d6, Tour contre pion p7_d3), 0 abîmé. Sortie : `work/frame/out_arrows`.
+2. **Hérisson 2 : `fill_twins` appliqué** (`work/twins_patch.py`, voir plus bas) : `eval_diagrams.py` 0 faux sur 362. **Reste la 2e passe des 36 livres**
+   (Laurent la lance ; le classifieur de permissions me la refuse), avec progression à l'écran :
+   `.venv/bin/python work/frame/regress.py work/frame/out_twins work/fenify-ft.pt > work/frame/regress_twins.txt`
+   puis comparer `work/frame/out_twins` à `work/frame/out_arrows` diagramme par diagramme (seul Hérisson 2 p1_d1 devrait changer).
 3. Puis régénérer Position critique 7 (voir plus bas) et convertir les tomes 8 à 12.
+
+## Hérisson 2 (résolu le 8 déc.)
+Tour noire e8 perdue : le modèle lit vide une tour dessinée à l'identique de celle de c8 (petit diagramme, 27 px par case). `fill_twins` : une case lue
+vide dont l'image est la jumelle d'une case de même couleur lue pièce (corrélation > 0,95 ET 4 fois plus proche d'elle que de toute case vide, en
+différence de pixels) prend cette pièce. Sur 15 060 cases lues vides, seule celle-ci remplit la condition (suivante : 0,927 / 3,3, case vide de Comment
+réfléchir 1) : un seul exemple, d'où les deux conditions. Essais sans effet : relire sur l'image aplatie (`flatten`) au même cadrage.
 
 ## Fait le 7 déc. (non validé par la passe des 36 livres)
 - `make_chessbook_cli.clear_arrows` : une case traversée par une flèche ou une surbrillance (`arrow_shares` > `ARROW_SQUARE` = 1 %, pixels vifs

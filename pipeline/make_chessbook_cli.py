@@ -50,6 +50,8 @@ MISSED_BOARD_SCORE = 2.0  # same score, for a picture that is only a candidate (
 SPARSE_BOARD_SCORE = 3.3  # below this checkerboard score, a reading with few pieces is a logo (measured on 35 books: logos <= 3.08 and <= 9 pieces,
 MIN_SPARSE_PIECES = 12  # real boards scoring that low are full positions, >= 17 pieces; sparse endgame diagrams score 6+)
 ARROW_SQUARE = .01  # share of arrow pixels above which a square is re-read on the picture with its arrows erased (measured on 362 diagrams: .005-.03 fix 5, break none)
+TWIN_NCC = .95  # an empty-read square whose picture correlates this much with a piece-read square of the same colour...
+TWIN_RATIO = 4  # ...and is this many times closer to it (mean pixel difference) than to any empty-read square takes that piece (measured on 362 diagrams: 1 such square, Hérisson 2 p1 e8; next .927 and 3.3)
 FLATTEN_MARGIN = .005  # how much surer the reading of the flattened picture must be to replace a reading (both are often ~1.0)
 MIN_BOARD_SCORE = 2.5  # autocrop checkerboard score: logos < 1, small screenshot boards 3-5, real diagrams 6+
 HERE = Path(__file__).parent
@@ -437,6 +439,45 @@ def clear_arrows(model, im, r):
     return oriented, conf, flipped, sure, raw, box
 
 
+def fill_twins(im, r, cell=32, shift=2):
+    """The reading `r` (oriented, confidence, flipped, sure, raw, box) where a square read empty whose picture is the twin of a square of the same
+    colour read as a piece takes that piece (TWIN_NCC, TWIN_RATIO): the same glyph twice on one board, the model reads one (Hérisson 2 p1: two black
+    rooks drawn alike on c8 and e8, the e8 one read empty). Each square is compared over +-`shift` pixels, the grid being a pixel or two off."""
+    oriented, conf, flipped, sure, raw, box = r
+    g = np.asarray(im.crop(tuple(box)).convert("L").resize((8 * cell, 8 * cell), Image.BILINEAR), float)
+    tile = lambda s: g[(7 - s // 8) * cell:(8 - s // 8) * cell, (s % 8) * cell:(s % 8 + 1) * cell]
+    inner = slice(shift, cell - shift)
+    shifted = [(slice(shift + dy, cell - shift + dy), slice(shift + dx, cell - shift + dx)) for dy in range(-shift, shift + 1) for dx in range(-shift, shift + 1)]
+
+    def ncc(a, b):
+        x = a[inner, inner] - a[inner, inner].mean()
+        best = -1.0
+        for sy, sx in shifted:
+            y = b[sy, sx] - b[sy, sx].mean()
+            d = np.sqrt((x * x).sum() * (y * y).sum())
+            best = max(best, float((x * y).sum() / d) if d else 0.0)
+        return best
+
+    def mad(a, b):
+        return min(float(np.abs(a[inner, inner] - b[sy, sx]).mean()) for sy, sx in shifted)
+
+    out = raw.copy()
+    for s in chess.SQUARES:
+        if raw.piece_at(s):
+            continue
+        same = [q for q in chess.SQUARES if q != s and (q // 8 + q % 8) % 2 == (s // 8 + s % 8) % 2]
+        pieces, empties = [q for q in same if raw.piece_at(q)], [q for q in same if not raw.piece_at(q)]
+        if not pieces or not empties:
+            continue
+        corr, twin = max((ncc(tile(s), tile(q)), q) for q in pieces)
+        if corr > TWIN_NCC and min(mad(tile(s), tile(q)) for q in empties) > TWIN_RATIO * mad(tile(s), tile(twin)):
+            out.set_piece_at(s, raw.piece_at(twin))
+    if out == raw or issues(out):
+        return r
+    turned = out.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb))) if flipped else out
+    return turned, conf, flipped, sure, out, box
+
+
 def flatten(im, lo=100, hi=230, val=200):
     """The image with every mid-grey pixel set to one grey: the hatching of dark squares (a moire of thin lines, which makes the readers invent or
     recolour pieces) becomes a flat background; outlines (black) and white fills stay."""
@@ -628,7 +669,7 @@ def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=M
                     oriented, flipped, sure = orient_as(raw, flip)
                     r2 = (oriented, r2[1], flipped, sure, raw, r2[5])
                 best = r2
-    best = clear_arrows(model, im, best)
+    best = fill_twins(im, clear_arrows(model, im, best))
     # (a reading that is not plausible or not confident: up to 4 squares away; one the readers merely disagree on: 2, a printed variation can be 2-3 squares from a game position)
     flawed = issues(best[4]) or best[1] < CONFIDENT
     if known and best[0].board_fen() not in known and (flawed or len({c[0].board_fen() for c in cands}) > 1) and (hit := snap_to_known(cands, known, 4 if flawed else 2)):
