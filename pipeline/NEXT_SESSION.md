@@ -1,6 +1,15 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (9 déc. 2026) : Position critique 9 à 12
+# À lire en tout premier (9 déc. 2026, fin de session) : 1) passe des 36 livres, 2) préparer la release
+
+Consignes de Laurent en partant :
+1. **Faire la passe des 36 livres** pour le correctif `skip_one` (moves.py, NON committé, dans l'arbre de travail ; détail au point 4 ci-dessous).
+   Commande à lui donner (progression à l'écran) :
+   `.venv/bin/python work/frame/regress.py work/frame/out_skip work/fenify-ft.pt > work/frame/regress_skip.txt`
+   Comparer `work/frame/out_skip` à `work/frame/out_p5` ; si bon : committer, Laurent régénère Position critique 8.
+2. **Ensuite préparer la release**, avec un message de release COURT (Laurent veut limiter sa longueur). Laurent pose le tag lui-même.
+3. Puis Position critique 9 à 12.
+
 
 1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
    Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
@@ -23,7 +32,10 @@
        pas à l'échelle de la page est découpée sur la page rendue (bug : les cadrages, en pixels de l'image, étaient reportés tels quels sur la page,
        d'où p5_d3 lu à l'envers). Vérifié : PC8 p5 3/3 justes ; PC4 p4 identique au livre validé ; Petit centre p5 et Calcul variantes 2 p2 inchangés.
    - p8 contient aussi un faux diagramme (p8_d2, dans le tableau « Position des rois… ») : non traité.
-   Position critique 8 régénéré et validé par Laurent le 9 déc.
+   Position critique 8 régénéré et validé par Laurent le 9 déc. Puis Laurent juge « embarrassant » que 14...d5 (p8) soit rejoué depuis le diagramme
+   sans e6 : `replay` ne repart plus d'un diagramme, quand le numéro saute exactement un coup adverse d'une ligne en cours, que s'il explique >= 3 coups
+   (`skip_one`). p8 : e6 juste, d5 illégal. Test dans `moves.selfcheck`. **NON committé : passe des 36 livres à faire** (sortie `work/frame/out_skip`,
+   à comparer à `work/frame/out_p5`), puis Laurent régénère Position critique 8.
 5. **Suivant : convertir Position critique 9 à 12** (`~/Documents/Echecs/Ebooks/DeFabrice/Strategie/PositionCritique/`), un par un, vérifiés.
 
 ## Hérisson 2 (résolu le 8 déc.)
