@@ -1,6 +1,6 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (9 déc. 2026) : régénérer Position critique 8, puis 9 à 12
+# À lire en tout premier (9 déc. 2026) : Position critique 9 à 12
 
 1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
    Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
@@ -23,7 +23,7 @@
        pas à l'échelle de la page est découpée sur la page rendue (bug : les cadrages, en pixels de l'image, étaient reportés tels quels sur la page,
        d'où p5_d3 lu à l'envers). Vérifié : PC8 p5 3/3 justes ; PC4 p4 identique au livre validé ; Petit centre p5 et Calcul variantes 2 p2 inchangés.
    - p8 contient aussi un faux diagramme (p8_d2, dans le tableau « Position des rois… ») : non traité.
-   **Suivant : Laurent régénère Position critique 8**, puis Position critique 9.
+   Position critique 8 régénéré et validé par Laurent le 9 déc.
 5. **Suivant : convertir Position critique 9 à 12** (`~/Documents/Echecs/Ebooks/DeFabrice/Strategie/PositionCritique/`), un par un, vérifiés.
 
 ## Hérisson 2 (résolu le 8 déc.)
