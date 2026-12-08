@@ -1,14 +1,13 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (8 déc. 2026, fin de session) : 2e passe des 36 livres, puis Position critique 7
+# À lire en tout premier (8 déc. 2026, fin de session) : régénérer Position critique 7, puis tomes 8 à 12
 
 1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
    Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
    devenus justes (Attaque de la minorité 1 p2_d5, Attaque de la minorité 2 p2_d1/d4/d6, Tour contre pion p7_d3), 0 abîmé. Sortie : `work/frame/out_arrows`.
-2. **Hérisson 2 : `fill_twins` appliqué** (`work/twins_patch.py`, voir plus bas) : `eval_diagrams.py` 0 faux sur 362. **Reste la 2e passe des 36 livres**
-   (Laurent la lance ; le classifieur de permissions me la refuse), avec progression à l'écran :
-   `.venv/bin/python work/frame/regress.py work/frame/out_twins work/fenify-ft.pt > work/frame/regress_twins.txt`
-   puis comparer `work/frame/out_twins` à `work/frame/out_arrows` diagramme par diagramme (seul Hérisson 2 p1_d1 devrait changer).
+2. **Hérisson 2 : `fill_twins` appliqué et validé** (2e passe faite le 8 déc. par Laurent : 36 livres, 11 832 coups, 1 illégal, 0 plantage ;
+   contre `out_arrows` une seule différence, Hérisson 2 p1_d1 désormais juste). Sortie de référence pour la prochaine passe : `work/frame/out_twins`.
+   Commande (progression à l'écran) : `.venv/bin/python work/frame/regress.py work/frame/out_X work/fenify-ft.pt > work/frame/regress_X.txt`
 3. Puis régénérer Position critique 7 (voir plus bas) et convertir les tomes 8 à 12.
 
 ## Hérisson 2 (résolu le 8 déc.)
