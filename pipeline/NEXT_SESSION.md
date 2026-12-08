@@ -1,6 +1,6 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (8 déc. 2026, fin de session) : régénérer Position critique 7, puis tomes 8 à 12
+# À lire en tout premier (8 déc. 2026, fin de session) : convertir Position critique 8 à 12
 
 1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
    Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
@@ -8,7 +8,8 @@
 2. **Hérisson 2 : `fill_twins` appliqué et validé** (2e passe faite le 8 déc. par Laurent : 36 livres, 11 832 coups, 1 illégal, 0 plantage ;
    contre `out_arrows` une seule différence, Hérisson 2 p1_d1 désormais juste). Sortie de référence pour la prochaine passe : `work/frame/out_twins`.
    Commande (progression à l'écran) : `.venv/bin/python work/frame/regress.py work/frame/out_X work/fenify-ft.pt > work/frame/regress_X.txt`
-3. Puis régénérer Position critique 7 (voir plus bas) et convertir les tomes 8 à 12.
+3. Position critique 7 régénéré par Laurent (GUI) le 8 déc. et validé par lui (p3_d1 cavalier, p5_d1/d2 sans dame fantôme).
+4. **Suivant : convertir Position critique 8 à 12** (`~/Documents/Echecs/Ebooks/DeFabrice/Strategie/PositionCritique/`), un par un, vérifiés.
 
 ## Hérisson 2 (résolu le 8 déc.)
 Tour noire e8 perdue : le modèle lit vide une tour dessinée à l'identique de celle de c8 (petit diagramme, 27 px par case). `fill_twins` : une case lue
