@@ -7,6 +7,8 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-09
+
 ### Conversion
 
 - Moves: a move cited alone under a diagram (`Coup proposé : 30. Rh2!`) starts from the diagram printed just above it when several diagrams allow it, and is no longer played from the initial position (Position critique 1 p8-p10, Position critique 4 p5, p7, p11).
