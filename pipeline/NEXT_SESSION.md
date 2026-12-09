@@ -3,7 +3,7 @@
 # Régénération des 112 livres : arrêtée volontairement au livre 55 (9 déc. 2026, 19h31)
 
 Livres 1 à 55 faits (avec l'arbre). **Reprendre avec** `cd pipeline && START=56 nohup bash regen_all.sh > work/regen_progress.txt 2>&1 &` (garder `work/regen_failures.txt`).
-Échecs jusqu'ici (limite de temps, à corriger) : `Methode/CommentReflechir/comment_reflechir_3.pdf` (déjà connu) et `Strategie/AttaqueRoi/RoquesOpposes_1.pdf` (6 p, coupé à 16 min : boucle). Ne pas déplacer les PDF entre deux reprises.
+Les deux échecs (comment_reflechir_3, RoquesOpposes_1) ne sont PAS une boucle : seuls, ils finissent en 4 et 2 min. Blocage intermittent en passe longue, cause non trouvée ; leurs livres ont été faits à la main et copiés dans chessbooks/. regen_all.sh réessaie maintenant une fois.
 
 
 # À lire en tout premier (9 déc. 2026, soir)

@@ -11,6 +11,7 @@ for i in "${!PDFS[@]}"; do
   mkdir -p "$(dirname "$out")"
   W=(); [ "$(find "$SRC" -name "$(basename "$p")" | wc -l)" -gt 1 ] && W=(--work "work/${rel%.pdf}")  # same file name in several folders: separate cache
   N=$(pdfinfo "$p" | awk "/^Pages/{print \$2}"); T=$((10 + ${N:-10}))  # limit: 10 min + 1 min/page (a book stuck in a loop becomes a failure)
-  timeout ${T}m .venv/bin/python make_chessbook_cli.py "$p" -o "$out" "${W[@]}" >/dev/null 2>>work/regen_errors.txt || echo "$rel" >> work/regen_failures.txt
+  run() { timeout ${T}m .venv/bin/python make_chessbook_cli.py "$p" -o "$out" "${W[@]}" >/dev/null 2>>work/regen_errors.txt; }
+  run || run || echo "$rel" >> work/regen_failures.txt  # a book that stalled (seen on 2 books that run in 2-4 min alone) gets a second try
 done
 echo "Done in $(( (SECONDS-T0)/60 )) min; failures: $(wc -l < work/regen_failures.txt) (work/regen_failures.txt)" >&2
