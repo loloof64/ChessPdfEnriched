@@ -1,4 +1,22 @@
-# Prochaine session : nouveaux livres de Fabrice
+# Prochaine session : boutons de navigation (arbre des parties), puis relance des 112 livres
+
+# À lire en tout premier (9 déc. 2026, soir)
+
+1. **Exécuter le plan** `docs/superpowers/plans/2026-12-09-move-navigation.md` (spec approuvée : `docs/superpowers/specs/2026-12-09-move-navigation-design.md`).
+   Laurent a choisi : tout faire soi-même, dans cette session (« native »), 5 tâches, commit sans tag. Ne pas relancer de régénération complète avant la fin du plan.
+2. **Relance des 112 livres** : arrêtée au livre 43/112 (ExtractionRoi) pour que les livres contiennent l'arbre. Les 42 premiers dans `~/Documents/Echecs/chessbooks/` n'ont pas l'arbre.
+   `pipeline/regen_all.sh` : plus de filtre « cache seulement » ; `START=n` reprend au livre n (et garde `work/regen_failures.txt`) ; limite 10 min + 1 min/page par livre (`timeout`).
+   TODO promis : option `--cached` (seulement les livres avec cache) et un motif de dossier. Laurent lance lui-même ; ~5 min/livre sans cache (≈8-9 h pour 112).
+   Ne pas utiliser `pkill -f` ni `pgrep -f` + kill dans une commande Bash (ça tue le shell) : tuer par PID.
+3. **Livres qui bouclent** (à corriger, pas seulement à contourner) : `AnalyseParties/Set2/9.pdf` (5 p, bloqué au début de l'OCR 2 h 23),
+   `Methode/CommentReflechir/comment_reflechir_3.pdf` (bloqué dès la page 1), `comment_reflechir_4.pdf` (OCR fini en 3 min puis bloqué 17 min dans une étape suivante). Voir `work/regen_failures.txt` et `regen_failures_prev.txt`.
+4. Plan de Laurent : générer tous les livres, adapter algorithme et tests, rapport, puis éventuellement un 2e cycle. Il réorganisera peut-être les dossiers entre deux cycles
+   (le cache est par nom de fichier, ou par chemin si le nom existe en double : un livre déplacé est recalculé). Les erreurs attendues : mauvaises lectures de coups et de diagrammes des nouveaux livres scannés
+   (on corrige l'algorithme et les tests, pas d'écran de correction manuelle pour l'instant).
+
+---
+
+Archive :
 
 # À lire en tout premier (9 déc. 2026, fin de session) : release 0.2.3 posée, relance complète des 112 livres à venir
 
