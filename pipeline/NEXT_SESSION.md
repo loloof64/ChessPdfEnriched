@@ -1,5 +1,11 @@
 # Prochaine session : boutons de navigation (arbre des parties), puis relance des 112 livres
 
+# Régénération des 112 livres : arrêtée volontairement au livre 55 (9 déc. 2026, 19h31)
+
+Livres 1 à 55 faits (avec l'arbre). **Reprendre avec** `cd pipeline && START=56 nohup bash regen_all.sh > work/regen_progress.txt 2>&1 &` (garder `work/regen_failures.txt`).
+Échecs jusqu'ici (limite de temps, à corriger) : `Methode/CommentReflechir/comment_reflechir_3.pdf` (déjà connu) et `Strategie/AttaqueRoi/RoquesOpposes_1.pdf` (6 p, coupé à 16 min : boucle). Ne pas déplacer les PDF entre deux reprises.
+
+
 # À lire en tout premier (9 déc. 2026, soir)
 
 1. **Exécuter le plan** `docs/superpowers/plans/2026-12-09-move-navigation.md` (spec approuvée : `docs/superpowers/specs/2026-12-09-move-navigation-design.md`).
