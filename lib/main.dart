@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:file_picker/file_picker.dart';
+import 'move_tree.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -87,6 +88,19 @@ class Book {
       ((manifest['dpi'] as num?) ?? 200).toDouble(),
     );
   }
+
+  /// Every move of the book by id, the page it is on, and the game tree (buttons are disabled when the book has no tree).
+  late final Map<String, Map<String, dynamic>> moveById = {
+    for (final n in (pages.keys.toList()..sort()))
+      for (final m in pages[n]!['moves'] as List)
+        (m as Map<String, dynamic>)['id'] as String: m,
+  };
+  late final Map<String, int> _pageOfMove = {
+    for (final e in pages.entries)
+      for (final m in e.value['moves'] as List) (m as Map<String, dynamic>)['id'] as String: e.key,
+  };
+  int pageOf(String id) => _pageOfMove[id]!;
+  late final MoveTree tree = MoveTree(moveById.values);
 
   /// FEN to show for a diagram: the reviewed value, unless the generated FEN changed since (then it needs review).
   String? fenOf(Map<String, dynamic> d) {
@@ -273,17 +287,78 @@ class _ReaderPageState extends State<ReaderPage> {
     super.dispose();
   }
 
+  /// The move as printed with its number. FEN after a white move: black to move, fullmove = n ('3. Cf3');
+  /// after a black move: fullmove = n + 1 ('2... d5').
+  String _labelOf(Map<String, dynamic> m) {
+    final f = (m['fen'] as String).split(' ');
+    final n = int.parse(f[5]);
+    return f[1] == 'b' ? '$n. ${m['raw']}' : '${n - 1}... ${m['raw']}';
+  }
+
   void _pick(Map<String, dynamic> m) => setState(() {
     selected = m['id'] as String;
     selectedDiagram = null;
     lastUci = m['uci'] as String?;
     fen = (m['fen'] as String?) ?? fen;
-    // FEN after a white move: black to move, fullmove = n ('3. Cf3'); after a black move: fullmove = n + 1 ('2... d5')
-    final f = fen.split(' ');
-    final n = int.parse(f[5]);
-    moveLabel = f[1] == 'b' ? '$n. ${m['raw']}' : '${n - 1}... ${m['raw']}';
-    whiteToMove = f[1] == 'w';
+    moveLabel = _labelOf(m);
+    whiteToMove = fen.split(' ')[1] == 'w';
   });
+
+  /// Selects a move of any page, switching to its page first.
+  void _goTo(String id) {
+    final p = widget.book.pageOf(id);
+    if (p != page) {
+      setState(() => page = p);
+      _pageCtl.text = '$p';
+    }
+    _pick(widget.book.moveById[id]!);
+  }
+
+  /// One navigation button: disabled with no target, direct with one, a menu of printed moves with several (main move first).
+  Widget _navButton(IconData icon, String tip, List<String> targets) {
+    if (targets.length <= 1) {
+      return IconButton(
+        icon: Icon(icon),
+        tooltip: tip,
+        onPressed: targets.isEmpty ? null : () => _goTo(targets.first),
+      );
+    }
+    return PopupMenuButton<String>(
+      icon: Icon(icon),
+      tooltip: tip,
+      onSelected: _goTo,
+      itemBuilder: (_) => [
+        for (final id in targets)
+          PopupMenuItem(
+            value: id,
+            child: Text(
+              _labelOf(widget.book.moveById[id]!) + (id == targets.first ? ' *' : ''),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _navRow(AppLocalizations l) {
+    final t = widget.book.tree;
+    final id = selectedDiagram == null ? selected : null;
+    List<String> one(String? x) => x == null || x == id ? [] : [x];
+    final firstOfDiagram = selectedDiagram == null || !t.hasTree
+        ? null
+        : t.firstOfDiagram(selectedDiagram!);
+    final on = t.hasTree && id != null;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      children: [
+        _navButton(Icons.first_page, l.navFirst, on ? one(t.first(id)) : one(firstOfDiagram)),
+        _navButton(Icons.chevron_left, l.navPrevious, on ? one(t.previous(id)) : []),
+        _navButton(Icons.chevron_right, l.navNext, on ? t.next(id) : []),
+        _navButton(Icons.last_page, l.navLast, on ? one(t.last(id)) : []),
+        _navButton(Icons.arrow_upward, l.navUp, on ? one(t.up(id)) : []),
+        _navButton(Icons.arrow_downward, l.navDown, on ? t.down(id) : []),
+      ],
+    );
+  }
 
   void _pickDiagram(Map<String, dynamic> d) => setState(() {
     selected = d['id'] as String;
@@ -803,6 +878,7 @@ class _ReaderPageState extends State<ReaderPage> {
                         whiteToMove! ? l.sideWhite : l.sideBlack,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
+                    _navRow(l),
                     TextButton.icon(
                       onPressed: () =>
                           setState(() => orientation = orientation.opposite),

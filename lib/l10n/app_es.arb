@@ -29,5 +29,11 @@
   "save": "Guardar",
   "movesSummary": "{moves, plural, one{{moves} jugada} other{{moves} jugadas}}, {illegal, plural, one{{illegal} ilegal} other{{illegal} ilegales}} (en rojo)",
   "language": "Idioma",
-  "languageAuto": "Automático"
+  "languageAuto": "Automático",
+  "navFirst": "Primera jugada",
+  "navLast": "Última jugada de la línea",
+  "navPrevious": "Jugada anterior",
+  "navNext": "Jugada siguiente",
+  "navUp": "Subir un nivel de variante",
+  "navDown": "Bajar un nivel de variante"
 }

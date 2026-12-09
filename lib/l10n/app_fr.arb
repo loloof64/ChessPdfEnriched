@@ -29,5 +29,11 @@
   "save": "Enregistrer",
   "movesSummary": "{moves, plural, one{{moves} coup} other{{moves} coups}}, {illegal, plural, one{{illegal} illégal} other{{illegal} illégaux}} (en rouge)",
   "language": "Langue",
-  "languageAuto": "Automatique"
+  "languageAuto": "Automatique",
+  "navFirst": "Premier coup",
+  "navLast": "Dernier coup de la ligne",
+  "navPrevious": "Coup précédent",
+  "navNext": "Coup suivant",
+  "navUp": "Monter d'un niveau de variante",
+  "navDown": "Descendre d'un niveau de variante"
 }

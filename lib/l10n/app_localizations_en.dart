@@ -115,4 +115,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageAuto => 'Automatic';
+
+  @override
+  String get navFirst => 'First move';
+
+  @override
+  String get navLast => 'Last move of the line';
+
+  @override
+  String get navPrevious => 'Previous move';
+
+  @override
+  String get navNext => 'Next move';
+
+  @override
+  String get navUp => 'Up one variation level';
+
+  @override
+  String get navDown => 'Down one variation level';
 }

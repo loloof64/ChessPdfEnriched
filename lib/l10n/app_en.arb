@@ -73,5 +73,11 @@
     }
   },
   "language": "Language",
-  "languageAuto": "Automatic"
+  "languageAuto": "Automatic",
+  "navFirst": "First move",
+  "navLast": "Last move of the line",
+  "navPrevious": "Previous move",
+  "navNext": "Next move",
+  "navUp": "Up one variation level",
+  "navDown": "Down one variation level"
 }

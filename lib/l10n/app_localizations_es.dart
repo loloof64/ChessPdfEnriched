@@ -121,4 +121,22 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get languageAuto => 'Automático';
+
+  @override
+  String get navFirst => 'Primera jugada';
+
+  @override
+  String get navLast => 'Última jugada de la línea';
+
+  @override
+  String get navPrevious => 'Jugada anterior';
+
+  @override
+  String get navNext => 'Jugada siguiente';
+
+  @override
+  String get navUp => 'Subir un nivel de variante';
+
+  @override
+  String get navDown => 'Bajar un nivel de variante';
 }

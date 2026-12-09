@@ -121,4 +121,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get languageAuto => 'Automatique';
+
+  @override
+  String get navFirst => 'Premier coup';
+
+  @override
+  String get navLast => 'Dernier coup de la ligne';
+
+  @override
+  String get navPrevious => 'Coup précédent';
+
+  @override
+  String get navNext => 'Coup suivant';
+
+  @override
+  String get navUp => 'Monter d\'un niveau de variante';
+
+  @override
+  String get navDown => 'Descendre d\'un niveau de variante';
 }
