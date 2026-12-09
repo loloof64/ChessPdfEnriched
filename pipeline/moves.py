@@ -336,8 +336,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     # a single legal move proves little (many diagrams allow it): believe it only when exactly one diagram does
                     tops = [i for i, f in enumerate(found) if f[0] == top]
                     played = any(m["ok"] and m["depth"] == 0 for m in moves)  # in the middle of a page the game is not abandoned for a position that
+                    # a number one move of the other side ahead of a line being played ('13...e6!? Suivi de 14...d5!?': White's 14th left out) is no new
+                    # start: going back to a diagram for a move or two would show it without the moves just played (Position critique 8 p8)
+                    skip_one = played and not dead and ((black and board.turn == chess.WHITE and n == board.fullmove_number)
+                                                        or (not black and board.turn == chess.BLACK and n == board.fullmove_number + 1))
                     if alt_of_last and (cur > 2 or top < cur + 3):
                         pass  # the alternative to the last move stays when it goes on legally ('Si 3.Rh6 ...'): it is dropped only when it dies at once
+                    elif skip_one and top < 3:
+                        pass
                     elif (top >= (3 if played else 2) or (not played and (len(tops) == 1 or sum(found_idx[i] < own for i in tops) == 1))  # allows 1-2 moves
                           or above & {found_idx[i] for i in tops}):  # ... or the move is printed right under one of the diagrams that allow it
                         if top < 2 and len(tops) > 1:
@@ -595,6 +601,9 @@ def selfcheck():
     assert ok(t) == ["e4", "e5"]
     t = "1.e4 e5 2...Cc6 3.Fb5"  # too little to tell which move is missing: no guess
     assert ok(t) == ["e4", "e5"]
+    d = "r2r2k1/pp1qppbp/2np1np1/8/2P1P3/1PN1BP2/P3N1PP/2RQK2R"  # 'Suivi de 14...d5': White's 14th left out, d5 stays illegal (not replayed from the diagram)
+    r = replay("un plan dynamique 13...e6!? Suivi de 14...d5!?", None, "fr", [d], own=1, near=lambda off: {0})
+    assert [(m["san"], m["ok"]) for m in r] == [("e6", True), (None, False)], [(m["san"], m["ok"]) for m in r]
     t = "1.e4 e5 2.Cf3L'attaque est claire. 2...Cc6 3.Fb5"  # a glued word that starts with an elision ('L'attaque') hides nothing
     assert ok(t) == "e4 e5 Nf3 Nc6 Bb5".split()
     t = "1.e4 e5 2.Cf3 Cc6 3.Fb5 [3.Fc4!?] Ce coup est plus solide. Cf6 4.d3 Fc5 5.0-0 d6] 3...a6 4.Fa4"  # ']' too early, then a stray ']'
