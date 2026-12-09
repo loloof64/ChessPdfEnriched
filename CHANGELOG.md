@@ -7,6 +7,14 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 
 ## [Unreleased]
 
+### Reader
+
+- Six buttons under the board (first move, previous, next, last move of the line, up and down one variation level) walk a game and its variations; with several choices a menu lists the printed moves. A book made before this version has them disabled: make it again.
+
+### Conversion
+
+- The book now carries the game tree (`parent` and `game` on each legal move, `first_move` on diagrams), built from positions.
+
 ## [0.2.3] - 2026-12-09
 
 ### Conversion
