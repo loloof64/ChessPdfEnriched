@@ -1,15 +1,21 @@
 # Prochaine session : nouveaux livres de Fabrice
 
-# À lire en tout premier (9 déc. 2026, fin de session) : 1) passe des 36 livres, 2) préparer la release
+# À lire en tout premier (9 déc. 2026, fin de session) : release 0.2.3 posée, relance complète des 112 livres à venir
 
-Consignes de Laurent en partant :
-1. **Faire la passe des 36 livres** pour le correctif `skip_one` (moves.py, NON committé, dans l'arbre de travail ; détail au point 4 ci-dessous).
-   Commande à lui donner (progression à l'écran) :
-   `.venv/bin/python work/frame/regress.py work/frame/out_skip work/fenify-ft.pt > work/frame/regress_skip.txt`
-   Comparer `work/frame/out_skip` à `work/frame/out_p5` ; si bon : committer, Laurent régénère Position critique 8.
-2. **Ensuite préparer la release**, avec un message de release COURT (Laurent veut limiter sa longueur). Laurent pose le tag lui-même.
-3. Puis Position critique 9 à 12.
+État : `skip_one` committé (`29f9c21`) après la passe des 37 livres (0 plantage, 12 116 coups, 2 illégaux = PC8 p8 « d5 » voulu + Petit centre p5 « 19...f5 » d'origine ;
+seul changement contre `work/frame/out_p5` : PC8 p8). Scripts committés (`384716f`) : `pipeline/run_skip.sh` (passe de contrôle) et `pipeline/regen_all.sh`
+(régénère dans `~/Documents/Echecs/chessbooks/` en gardant l'arborescence de `Ebooks/DeFabrice`, scans compris, `[i/N]` à l'écran, échecs dans `work/regen_failures.txt`).
+`chessbooks/` a été vidé puis rempli par `regen_all.sh` avec les 37 livres en cache ; `regress.py` compare aux livres de `chessbooks/` (il plante si un livre manque).
+Tag 0.2.3 posé par Laurent.
 
+À faire :
+1. **Relance complète des 112 PDF** de `DeFabrice` (3 à 5 h, estimation incertaine : ~1,5 min/livre avec cache, OCR des ~74 autres jamais chronométré) :
+   retirer dans `regen_all.sh` le filtre « seulement les PDF ayant un cache `work/<nom>/blocks` ». Les noms 1.pdf à 10.pdf existent dans plusieurs dossiers (cache séparé, déjà géré).
+   Laurent lance lui-même ; ne pas toucher aux dossiers de PDF pendant ce temps (un déplacement a fait planter 21 livres de la passe du 9 déc.).
+2. Laurent a une **idée de traitement** à soumettre (nouvelle conversation), qui motive cette relance complète.
+3. Position critique 9 à 12 (`Strategie/PositionCritique/`), un par un, vérifiés.
+
+Archive de la session du 9 déc. :
 
 1. **Passe du correctif des flèches : faite le 8 déc. par Laurent, validée.** 36 livres, 11 832 coups, 1 illégal, 0 plantage (comme le 6 déc.).
    Contre la passe du 5 déc. (`work/frame/out_base`, les fichiers du 6 déc. étaient dans le dossier temporaire, perdus) : 5 diagrammes changés, tous
