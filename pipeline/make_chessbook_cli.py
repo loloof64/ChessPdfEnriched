@@ -33,7 +33,7 @@ import autocrop
 from autocrop import candidate_boxes, find_board
 from neutralize import neutralize
 from parity import parity
-from export_chessbook import FIGURE, KEEP, column_order, joined_text, page_data, text_blocks
+from export_chessbook import FIGURE, KEEP, build_tree, column_order, joined_text, page_data, text_blocks
 from moves import replay, tokens
 from trait import dot_turn
 from wordboxes import Classic, add_orphans, coordinate_flip, fill_moves, fill_sparse, move_rects_ocr, move_rects_textlayer
@@ -1126,6 +1126,8 @@ def main():
                         d["fen"] = " ".join(d["fen"].split()[:1] + [turn] + (d["fen"].split()[2:4] if d.get("side_known") else ["-", "-"])) + " 0 1"
                         d["side_known"], d["side_source"] = True, "dot"
                 data[n]["diagrams"].append(d)
+
+    build_tree(data)  # parent/game on every legal move, first_move on diagrams (reader navigation)
 
     # write the book; the reader's corrections.json survives a rebuild
     corrections = json.dumps({"schema_version": 1, "corrections": []})
