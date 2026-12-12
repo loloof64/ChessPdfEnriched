@@ -1,3 +1,45 @@
+# 12 déc. 2026 : correctif « étirés » vérifié sur les 92 livres, committé
+
+Passe complète faite (`work/frame/regress_ratio.txt` + `regress_ratio2.txt`, sorties `work/frame/out_ratio`) : 0 plantage. Faux diagramme trouvé (dessin de Calcul de variantes 1 p1 et 2 p9) : la règle anti-logo
+ne voyait que la première lecture, elle s'applique maintenant aussi à la lecture finale (revérifié sur ces deux livres et le 12, pas sur les 92).
+Vérifié à l'oeil : 12 p4, Roi au centre p10, Zone sensible G4 p5, F5 p5 d1, Capablanca 1 p6/p8. Committé le 12 déc.
+Défaut distinct, non traité : Zone sensible F5 p5, après la variante `[7.0-0 ...]` la lecture continue depuis la variante, 10.0-0-0 illégal.
+
+---
+
+# Reprise (11 déc. 2026, 20 h 21) : regress.py arrêtée au livre 52/92, correctif « étirés » NON committé
+
+Correctif final (non committé, `make_chessbook_cli.py`) : `.15`->`.12` dans `board_zones`, `MAX_RATIO = 1.3`, et `unstretch` comprime dès que le score ne baisse pas si largeur/hauteur >= 1,2 (ou <= 1/1,2). Capablanca 1 p6 : les 3 plateaux sont justes ; p8 juste aussi.
+Passe en cours : `work/frame/out_ratio` (51 livres faits, résultats dans `regress_ratio.txt`, référence avant correctif `regress_regen_before.txt`). 0 plantage. Reprendre les 41 livres restants (à partir de ZoneSensibleG4) :
+`.venv/bin/python work/frame/regress.py work/frame/out_ratio work/fenify-ft.pt NOM1 NOM2 ... >> work/frame/regress_ratio.txt` (noms = dossiers `work/<nom>/blocks` non encore dans out_ratio ; séquentiel).
+À vérifier à l'oeil : livre 12 p4_d1, Roi au centre p10_d2, Zone sensible F5 p5_d1 (48 -> 50 coups, coups changés), Réti 1 p2 (10 -> 15 coups) ; les autres sont de nouveaux diagrammes (avant : aucun). Puis committer sans tag.
+
+---
+
+# (ancien) Capablanca 1 p6 : diagrammes étirés
+
+regress.py des 92 livres fait (95 min) : 0 plantage, 31 144 coups, 205 illégaux ; seules différences : Capablanca 1 p6_d1 (faux avant et après) et Maroczy 2 p2 (0 -> 4 coups légaux).
+Cause pour Capablanca 1 p6 : plateaux dessinés étirés (largeur/hauteur ~1,26) : `board_zones` exigeait un petit côté >= 15 % (manque 2-3 px) et `_read_diagram`/`unstretch` rejetaient > 1,25.
+Modifs dans `make_chessbook_cli.py` (non committées) : `.15` -> `.12` dans `board_zones`, constante `MAX_RATIO = 1.3`. Résultat : 3 plateaux lus, p6_d3 juste, p6_d1/d2 décalés d'une colonne (à corriger),
+et p2_d2, p2_d3, p4_d1, p8_d4 nouveaux, p8_d3 changé (pas vérifiés à l'oeil). Reste : corriger le décalage, vérifier ces lectures, puis regress.py complet (1 h 35, séquentiel) avant de committer.
+
+---
+
+# Prochaine session : comparer les livres régénérés avec regress.py, depuis zéro (10 déc. 2026, nuit)
+
+**État** : les 112 livres sont régénérés dans `~/Documents/Echecs/chessbooks/` (fin à 22 h 15, 262 min ; avec l'arbre des parties). Navigation des coups terminée et committée.
+Blocage intermittent de l'OCR (page 1) : encore vu sur Capablanca 2 (arrêté par PID, le 2e essai a fini en 3 min) et Zone sensible F6 (refait seul, 4 min). Cause toujours inconnue.
+
+**regress.py : à refaire depuis zéro, EN SÉQUENTIEL** (92 livres en cache, ~1 min/livre, ~1 h 30) :
+`.venv/bin/python work/frame/regress.py work/frame/out_regen work/fenify-ft.pt > work/frame/regress_regen.txt` (la progression [i/92] s'affiche à l'écran).
+- NE PAS lancer plusieurs processus en parallèle : la carte graphique (12 Go) sature et les livres plantent (Sacrifice 3 et 4, Position critique 8 : fausses alarmes, « out of memory on GPU »).
+- Si on arrête : les `make_chessbook_cli.py` enfants restent orphelins, les tuer par PID (pas de `pkill -f`).
+- Résultat partiel d'aujourd'hui (14 premiers livres seulement) : une seule différence, Capablanca 1 p6_d1, position retournée de 180°
+  (`8/8/8/8/8/8/k7/2QQ3K` -> `K3QQ2/7k/8/8/8/8/8/8`) ; lequel des deux sens est juste : pas vérifié.
+- Les fichiers `work/frame/out_regen*`, `regress_w*.txt`, `regress_x*.txt` sont des restes partiels : à supprimer.
+
+---
+
 # Prochaine session : boutons de navigation (arbre des parties), puis relance des 112 livres
 
 # Régénération des 112 livres : arrêtée volontairement au livre 55 (9 déc. 2026, 19h31)

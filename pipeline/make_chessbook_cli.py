@@ -55,6 +55,7 @@ TWIN_NCC = .95  # an empty-read square whose picture correlates this much with a
 TWIN_RATIO = 4  # ...and is this many times closer to it (mean pixel difference) than to any empty-read square takes that piece (measured on 362 diagrams: 1 such square, Hérisson 2 p1 e8; next .927 and 3.3)
 ZONE_BOARD_SCORE = 2.0  # checkerboard score of a zone of a multi-board picture that makes it a board (pale tests of Position critique 8 p5: 2.2-3.3)
 FLATTEN_MARGIN = .005  # how much surer the reading of the flattened picture must be to replace a reading (both are often ~1.0)
+MAX_RATIO = 1.3  # widest picture still read as ONE board (Capablanca 1 draws its boards 1.26 wide); banners and labels are wider
 MIN_BOARD_SCORE = 2.5  # autocrop checkerboard score: logos < 1, small screenshot boards 3-5, real diagrams 6+
 HERE = Path(__file__).parent
 T0 = time.time()  # program start, for the total time
@@ -593,7 +594,7 @@ def board_zones(im):
     ink[:, ink.mean(0) > .5] = False  # the frame, the line between the columns, the rule under the header: they join everything
     ink[ink.mean(1) > .5, :] = False
     side = min(im.size)
-    return [z for z in zones(ink) if min(z[2] - z[0], z[3] - z[1]) >= .15 * side and .75 <= (z[2] - z[0]) / (z[3] - z[1]) <= 1.33
+    return [z for z in zones(ink) if min(z[2] - z[0], z[3] - z[1]) >= .12 * side and .75 <= (z[2] - z[0]) / (z[3] - z[1]) <= 1.33
             and find_board(im.crop(z), .75)[4] >= ZONE_BOARD_SCORE]  # (a zone is the board and its coordinates: the board fills it)
 
 
@@ -660,13 +661,13 @@ def unstretch(im):
     """A diagram image drawn wider (or taller) than its board is square: the autocrop looks for a square, so the image is squeezed to square
     when that makes the checkerboard clearly better (7.8 against 4.8 on a 1.24 wide board: the reading was a shifted board; 4.4 against 2.7 on a 1.11 wide one: a 6x6 sub-board was read, so near-square pictures are only tried when their board is weak)."""
     ratio = im.width / im.height
-    if not .8 <= ratio <= 1.25:
+    if not .77 <= ratio <= MAX_RATIO:
         return im
     before = find_board(im)[4]
     if .87 <= ratio <= 1.15 and before >= WEAK_BOARD_SCORE:  # a slightly off-square picture is squeezed only when its board is found weakly
         return im
     sq = im.resize((min(im.size),) * 2)
-    return sq if find_board(sq)[4] > 1.3 * before else im
+    return sq if find_board(sq)[4] > (1 if ratio >= 1.2 or ratio <= 1 / 1.2 else 1.3) * before else im  # (a picture this far from square holds a stretched board: squeezing it need only not lose)
 
 
 def is_logo_reading(score, board, known):
@@ -720,6 +721,8 @@ def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=M
         oriented = chess.Board(fen + " w - - 0 1")
         raw = oriented.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb))) if c[2] else oriented  # (c[2] = the reading was upside down)
         return oriented, c[1], c[2], True, raw
+    if is_logo_reading(find_board(im)[4], best[0], known):  # (the other model may turn a full reading of an illustration into a few pieces)
+        return None
     return best[:5]
 
 
@@ -758,7 +761,7 @@ def _read_diagram(model, im, known=frozenset(), flip=None, min_score=MIN_BOARD_S
     `known` = piece placements that occur in the book's games. Tries the best square and its one-cell shifts; if none reads as a
     known position, searches more finely around it (batched). The first reading that IS a known position wins, otherwise the
     best square's own reading is kept (the diagram may show a position that is in no game)."""
-    if not .8 <= im.width / im.height <= 1.25:  # banners, labels
+    if not .77 <= im.width / im.height <= MAX_RATIO:  # banners, labels
         return None
     box = find_board(im)
     if box[4] < min_score or is_split(im, box[:4]):
