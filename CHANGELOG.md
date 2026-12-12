@@ -14,7 +14,8 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 ### Conversion
 
 - The book now carries the game tree (`parent` and `game` on each legal move, `first_move` on diagrams), built from positions.
-- Diagrams: boards drawn stretched in width (up to 1.3) are read, also several on one page picture (Capablanca 1 p6); a drawing read as a few pieces is no longer kept as a diagram (Calcul de variantes 1 p1).
+- Diagrams: boards drawn stretched in width (up to 1.6) are read, also several on one page picture (Capablanca 1 p6); a drawing read as a few pieces is no longer kept as a diagram (Calcul de variantes 1 p1). On a wide picture, a board that fills little of it (a magnifier over a checkered ground) is no diagram.
+- Moves: the letter `l` read for `1` (`Tael`), a plan written with dashes (`g3-Fg2-Ff4`, no longer played), `e5!=`, a Black reply without number between two comments, and a `]` wrongly ignored when a `[` is lost (Sacrifice 4 p3, Position critique 9 p10, Zone sensible G4 p6, Zone sensible F5 p8).
 
 ## [0.2.3] - 2026-12-09
 

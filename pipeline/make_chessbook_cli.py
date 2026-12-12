@@ -55,7 +55,8 @@ TWIN_NCC = .95  # an empty-read square whose picture correlates this much with a
 TWIN_RATIO = 4  # ...and is this many times closer to it (mean pixel difference) than to any empty-read square takes that piece (measured on 362 diagrams: 1 such square, Hérisson 2 p1 e8; next .927 and 3.3)
 ZONE_BOARD_SCORE = 2.0  # checkerboard score of a zone of a multi-board picture that makes it a board (pale tests of Position critique 8 p5: 2.2-3.3)
 FLATTEN_MARGIN = .005  # how much surer the reading of the flattened picture must be to replace a reading (both are often ~1.0)
-MAX_RATIO = 1.3  # widest picture still read as ONE board (Capablanca 1 draws its boards 1.26 wide); banners and labels are wider
+MAX_RATIO = 1.6  # widest picture still read as ONE board (boards drawn stretched up to 1.54 wide); banners and labels are wider
+WIDE_FILL = .7  # on a picture wider than 1.3 the board must take this much of the height (boards .76 and more; a magnifier over a checkered ground .61)
 MIN_BOARD_SCORE = 2.5  # autocrop checkerboard score: logos < 1, small screenshot boards 3-5, real diagrams 6+
 HERE = Path(__file__).parent
 T0 = time.time()  # program start, for the total time
@@ -687,7 +688,10 @@ def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=M
     not fine-tuned on: hatched squares make it invent queens) the original `base` model also reads (the image as is, then with its hatching
     flattened), and a reading wins if it is more confident and plausible (never over a reading that a game of the book confirms).
     A reading that stays implausible or unsure is finally snapped to the nearest position of the book's games (snap_to_known)."""
+    wide = im.width > 1.3 * im.height
     im = unstretch(im)
+    if wide and (box := find_board(im))[2] - box[0] < WIDE_FILL * min(im.size):
+        return None
     r = _read_diagram(model, im, known, flip, min_score)
     if not r:
         return r

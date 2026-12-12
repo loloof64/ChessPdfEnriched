@@ -1,3 +1,53 @@
+# REPRENDRE ICI (arrêt du 12 déc. 2026)
+
+Fait, NON commité (`moves.py`, `make_chessbook_cli.py`, `CHANGELOG.md`, ce fichier) ; self-checks des deux scripts OK ; aucune régénération :
+- lecture du texte (détail plus bas, « Correctif lecture du texte ») ;
+- diagrammes étirés : `MAX_RATIO` 1,3 -> 1,6 + `WIDE_FILL` 0,7. Sur les caches : 67 diagrammes de plus lus (contrôlés à l'œil), 2 faux (loupe, Attaque de la minorité 3 p7/p10) écartés. Deux lectures Réti 1 p2 restent fausses (pièce blanche perdue, échiquier hachuré).
+
+À faire, dans l'ordre :
+1. Zone sensible F5 p8 (d2-d4, rapport 1,19, colonnes décalées) : mesurer l'effet de la compression dès 1,15 au lieu de 1,2 dans `unstretch` :
+   `cd pipeline && .venv/bin/python work/frame/mid_ratio.py /tmp/mid.pkl` (progression [i/113], plus de 10 min ; arrêtée à ~10/113). Vérifier à l'œil chaque lecture changée.
+2. Pages « capture d'écran » : VÉRIFIER le tableau ci-dessous avant toute correction.
+3. Pièces blanches perdues sur échiquiers hachurés (sans doute un réentraînement) ; crochets perdus par l'OCR ; restes PC12, G4 p2/p3, Capablanca 2 p6 « d6+ ».
+4. Avec l'accord de Laurent : passe complète `work/frame/regress.py` (~1 h 30, séquentielle), puis commit sans tag et régénération.
+Demande lecteur (plus tard) : afficher le nombre de diagrammes détectés sur la page.
+
+---
+
+# Erreurs signalées par Laurent (12 déc. 2026) : Position critique 12 (pas encore corrigées)
+
+- p5 : coups manquants ou rouges : seuls g4 (juste), Tg1 et Cc6 (illégaux) ; absents : 1...fxg4 2.Fg2 Cc6 3.d5 (bloc OCR `vision_footnote`), 1...Cc6 2.gxf5, 1..Fb7 (deux points).
+- p6 « 16...Te8?! » et p7 « 20...Fd6 » : le coup est juste dans les données mais n'a PAS de rectangle (`rects`) : non cliquable dans le lecteur. Cause non cherchée (localisation du mot sur la page).
+- p12 « 21.Tf6 » (cité après « Coup proposé 21.Cb1!? ») absent ; seul Cb1 est enregistré. Probablement le même défaut que p9 (second coup cité depuis le même diagramme), pas vérifié.
+- p13 : à partir de « 21.Tf6/ Rh7!? » (rappel en prose puis coup principal 22...Rh7) la position est fausse (tour en f6, pion e4, 2 cavaliers d2/e2, sans doute « Cc3-e2-f4 » ou le rappel rejoués) : toute la suite de la partie est sur un mauvais échiquier, coups marqués justes ; 36.e4 rejoué b4, 40.f7 rouge, 41.f8D+ absent.
+- p13 variantes (Laurent dit « page 12 ») : ligne B « 23.dxe5 Dc8 24.Dh4 » non comprise (dxe5 sans position) ; « 24...b5! » est bien raccordé (confusion levée avec « 22...b5! » plus bas) ; mais 22...Rh7, 22...e5 et 22...b5 sont accrochés au rappel « 21.Tf6/ » au lieu de 22.exf6 ; « 25.gxh5 e2 » : e2 absent. La numérotation de l'auteur est cohérente.
+- Capablanca 1 (signalé le 12 déc. ; p2 et p8 validées) : p4 « 21.Cxd7+- » lu « Cxd7+ » (le + de l'évaluation « +- » pris pour un échec) -> rouge ; p4 (colonne droite), p5, p7 : vrais plateaux non lus, rapport 1,31-1,34 > `MAX_RATIO` 1,3 (essayer 1,35, puis passe complète) ; p6 : 0 coup (page capture d'écran, voir plus bas).
+- Zone sensible F5 (signalé le 12 déc.) : p1 4 diagrammes style bois + flèches : cavalier e6 lu pion (d8 fou lu dame sur d1) ; « 1.Fxh6 » (exercice depuis d1) rejoué depuis le début -> rouge. p5 : variante [7.0-0...] non refermée -> 10.0-0-0 et suite rouges. p6 : i1/i2 non lus, rapport 1,30/1,33 > MAX_RATIO 1,3. p7 : « dxe5 » rouge (pas analysé). p8 : « 14.Tael » (OCR : l pour 1) -> Tae1 et Tad8 absents ; diagrammes p8_d2/d3/d4 faux (colonnes décalées, plateaux étirés 1,19 non comprimés ; identiques avant le correctif, confirmés par Laurent ; p8_d4 a en plus d'autres erreurs de pièces).
+- Zone sensible G4 (signalé le 12 déc., p5 validée) : p2 OCR « 2. Cf 3. Fc6 » au lieu de « 2.Cf3 Cc6 » (image nette) -> tout ce qui suit rouge. p6 « 41.Teal » = « 41.Tea1 » (l pour 1, comme F5 p8) -> T1a6 et suite rouges. p3 : liste numérotée « 1. Cd4 possible » de la prose et variante [11.Fe3 ...] mal branchée (hypothèse, pas prouvée).
+- Position critique 9 (signalé le 12 déc.) : p4/p5/p6 plateaux non lus, rapport 1,35 à 1,47 -> MAX_RATIO 1,35 ne suffit pas, il faut ~1,5 (vérifier les faux avec une passe complète). p4 « Txe4 » rouge : le « ] » imprimé dans la marge est perdu par l'OCR, variante [26...Tb1 non refermée. p10 : « f5 » sans numéro après un commentaire (dans [14.h3!? ... f5 ... 15.De3]) absent -> De3, e4, Fxf3 rouges.
+- Réti 1 (signalé le 12 déc.) : p2 diagramme de départ non lu (rapport 1,307) -> « 1.Rg7 » et la suite rouges ; 3e diagramme non lu (1,32) ; p2_d1 lu FAUX (pion blanc c6 perdu, plateau retourné). p3 : « ) » imprimé dans la marge perdu par l'OCR (comme PC9 « ] ») ; diagrammes p3_d1/d2 faux, pièces BLANCHES perdues (pion c6, dame c8) -> « 6.c7 » rouge.
+- Roi au centre (signalé le 12 déc., reste OK) : p4 « ] » dans la marge perdu (comme PC9) -> Cf3, Dxe5+, Fxd5+, Dg5 rouges. p6 : solutions d'exercices « {#} » dont le diagramme est sur une autre page, rejouées à la suite les unes des autres + OCR « fx66 »/« fx5 » au lieu de fxe6/fxe5.
+- DEMANDE (plus tard, lecteur) : afficher le nombre de diagrammes détectés sur la page en cours.
+- Capablanca 2 (signalé le 12 déc., reste OK) : p3/p4/p5 plateaux non lus, rapport 1,31 à 1,36 (MAX_RATIO). p6 : coup noir sans numéro après un commentaire absent (« e5!= » avant 44.d5 ; « Rh4 » avant 58.d6+), comme PC9 p10 « f5 » -> d5 et d6+ rouges.
+- Sacrifice 4 (signalé le 12 déc., reste OK) : p3 le plan en prose « g3-Fg2-Ff4 » est lu comme des coups : « Fg2 » joué à la place de « 8...Fe6 » (fou en g4) -> Fxc4, Cd6, Fe6 rouges. Même famille que PC12 p13 « Cc3-e2-f4 ».
+- Maroczy 2 (signalé le 12 déc., reste OK) : p7 coups rouges. L'OCR a perdu deux crochets : le « [ » avant « 13.Cd5 » et le second « ] » après « 2011 [7]] ». Le « ] » orphelin fait croire à `moves._stray_close` que le « ] » après « rapidement. » était trop tôt, et il l'ignore : 11.Dd2 reste dans la variante. Vérifié : en rajoutant les deux crochets au texte, la relecture donne 158 coups, 0 illégal (sans diagrammes). Piste : ne pas neutraliser un « ] » suivi d'un numéro qui reprend exactement la ligne principale.
+- p9 « 16...Cd5 ou 16...Cb6 » : Cd5 rejoué comme 17e coup BLANC après Cxe5 (devrait être une alternative noire à Cxe5), Cb6 absent.
+
+**Correctif lecture du texte (12 déc., `moves.py`, non commité, pas de passe complète ni de régénération)** : « l » lu pour « 1 » ; plans à tirets (« g3-Fg2-Ff4 ») ignorés ; « e5!= » reconnu ; réponse noire sans numéro entre deux commentaires ; `_stray_close` n'ignore plus un « ] » après lequel la numérotation recule. Comparaison texte seul (sans diagrammes) sur les chessbooks livrés : 28 pages changées, coups jouables 1669 -> 2299, illégaux 76 -> 29. Réglés : Sacrifice 4 p3, PC9 p10, G4 p6, F5 p8. Restent : crochets perdus par l'OCR (Maroczy 2 p7, PC9 p4, Roi au centre p4, Réti 1 p3), « d6+ » Capablanca 2 p6, PC12, G4 p2/p3. Capablanca 1 p4 « 21.Cxd7+- » n'est PAS un bug de lecture : le 20e coup noir n'est pas imprimé.
+
+---
+
+# À faire plus tard (consigne du 12 déc. 2026) : pages avec capture d'écran non lue : VÉRIFIER l'analyse avant de corriger
+
+Cause vue sur AnalyseParties/Set1/1 p2 : la page a une couche texte (encadrés), la partie est une image jamais envoyée à l'OCR -> 0 coup.
+Comptage NON vérifié page par page (critère : couche texte + image > 30 % de la page + 0 coup) : 38 pages, 17 livres :
+Set1/1 [2,3,4], Set1/2 [2-6], Set1/3 [2,4,6,7], Set1/4 [2,4,6,8,10,11], Set1/5 [2,4,7], Set1/6 [8], Set1/7 [2,3,5,7], Set1/8 [2], Set2/1 [3], Set2/2 [2,4], Set2/5 [3,4],
+calcul_variantes_1 [6], PositionCritique_4 [4], PositionCritique_8 [5], Capablanca_1 [6], Championnat_monde_2024_1 et _2 [1].
+1. D'abord vérifier ce tableau (regarder chaque page : y a-t-il vraiment des coups à lire ?).
+2. Ensuite seulement, et avec l'accord de Laurent : OCR de la grande image en plus du texte, d'abord sur Set1/1 p2 (coups + affichage dans le lecteur).
+
+---
+
 # 12 déc. 2026 : correctif « étirés » vérifié sur les 92 livres, committé
 
 Passe complète faite (`work/frame/regress_ratio.txt` + `regress_ratio2.txt`, sorties `work/frame/out_ratio`) : 0 plantage. Faux diagramme trouvé (dessin de Calcul de variantes 1 p1 et 2 p9) : la règle anti-logo

@@ -20,7 +20,7 @@ def _lang(lang):
     san = rf"(?:0-0-0|0-0|O-O-O|O-O|[{p}]?[a-h]?[1-8]?x?[a-h][1-8](?:=[{p[:4]}]|(?<=[18])[{p[:4]}])?)[+#]?[!?]*"
     # a move number is not glued to a square ('e5.h3' is prose); the OCR sometimes drops the spaces ('e62.d4', 'cxd4f69.exf6', 'Ff40-012.0-0'),
     # so a move may be followed directly by a number, another pawn move, a castling or a prose word ('Ce2Opération')
-    tok = re.compile(rf"(?P<num>(?<![a-h])\d+(?:\.\.\.|\.(?!\.)))|(?P<move>{san})(?!(?!\d+\.|[a-h][1-8]|0-0|O-O|[A-Z]['’]?[a-zé]{{1,}})[A-Za-z0-9.])(?!=[A-Za-z0-9])|(?P<semi>;)|(?P<open>[\[(])|(?P<close>[\])])|(?P<res>1-0|0-1|1/2-1/2)")
+    tok = re.compile(rf"(?P<num>(?<![a-h])\d+(?:\.\.\.|\.(?!\.)))|(?P<move>{san})(?!(?!\d+\.|[a-h][1-8]|0-0|O-O|[A-Z]['’]?[a-zé]{{1,}})[A-Za-z0-9.])(?!=[A-Za-z])|(?P<semi>;)|(?P<open>[\[(])|(?P<close>[\])])|(?P<res>1-0|0-1|1/2-1/2)")
     return tok, str.maketrans(p, "NBRQK"), p
 
 
@@ -180,7 +180,13 @@ def _skipped_move(board, san, toks, idx, number, table, look=12, need=5):
 def tokens(text, lang="fr"):
     """[(kind, value, start, end)] in order; prose between tokens is recorded as ('prose', '')."""
     out, pos, parens = [], 0, 0
-    for m in _lang(lang)[0].finditer(text):
+    tok, _, p = _lang(lang)
+    text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
+    # moves chained with dashes are a plan told in a sentence ('par g3-Fg2-Ff4'), not moves played
+    plan = [m.span() for m in re.finditer(rf"(?<![0-9a-zA-Z-])[{p}]?[a-h][1-8](?:-[{p}]?[a-h][1-8])+", text)]
+    for m in tok.finditer(text):
+        if m.lastgroup == "move" and any(a <= m.start() < b for a, b in plan):
+            continue
         if m.group() == "(":
             parens += 1
         elif m.group() == ")":
@@ -222,7 +228,14 @@ def _stray_close(toks, reach=60):
         elif kind == "close":
             if depth == 0:
                 c = last_top.get(val)
-                return c if c is not None and k - c <= reach else None
+                if c is None or k - c > reach:
+                    return None
+                # ... unless the numbers go back right after that ']' ('12.Dd4+ ...] 11.Dd2'): there the variation really ended, and the stray
+                # bracket is one whose '[' the OCR lost
+                number = lambda t: int(t[1].rstrip("."))
+                after = next((t for t in toks[c + 1:] if t[0] != "prose"), None)
+                inner = next((t for t in reversed(toks[:c]) if t[0] == "num"), None)
+                return None if after and inner and after[0] == "num" and number(after) < number(inner) else c
             depth -= 1
             if depth == 0:
                 last_top[val] = k
@@ -390,6 +403,15 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                         alt = _run_length(board, board.parse_san(to_san(val, table)), toks, idx, table, 2) >= 1  # the White move after it must be legal
                     except ValueError:
                         pass
+            # ... or when it opens a sentence after a comment ('... à la situation. f5 Un coup actif. 15.De3'): Black's move is the only one
+            # missing before the next White move
+            if (not alt and board.turn == chess.BLACK and re.search(r"[.!?]\s*$", text[:start]) and re.match(r"\s+[A-ZÀ-Ý]", text[end:])
+                    and _legal(board, val, table)):
+                nxt = next(((t, u) for t, u in zip(toks[idx + 1:], toks[idx + 2:]) if t[0] != "prose"), None)
+                if nxt and nxt[0][0] == "num" and nxt[0][1] == f"{board.fullmove_number + 1}.":
+                    after = board.copy()
+                    after.push_san(to_san(val, table))
+                    alt = _legal(after, nxt[1][1], table)
             if dead or not (run_ok.get(idx) or (plausible_lone(val, pieces) and board.turn == chess.BLACK) or alt):
                 continue
             mv = None
@@ -677,6 +699,14 @@ def selfcheck():
     t = "1. Position critique. Ils proposent au prochain coup 9. e4 !? 2. Position critique. Ils proposent au prochain coup 20. a4 !?"
     r = replay(t, None, "fr", [d1, d2], own=2, near=lambda off: {0} if off < t.index("2. Pos") else {1})
     assert all(m["ok"] for m in r) and len(r) == 2 and r[0]["before"].split()[0] == d1 and r[1]["before"].split()[0] == d2, r
+    assert [m["san"] for m in replay("1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 avec le plan d3-Fe3-Cc3. 4.c3")] == "e4 e5 Nf3 Nc6 Bc4 Bc5 c3".split()  # a plan, not moves
+    assert [x[1] for x in tokens("14.Tael 41.Teal")if x[0] == "move"] == ["Tae1", "Tea1"]  # the letter l read for the digit 1
+    assert not [x for x in tokens("Tel est le cas.") if x[0] == "move"]  # a French word
+    assert "e5!" in [x[1] for x in tokens("e5!=44.d5")]
+    t = "1.e4 e5 2.Cf3 Cc6 3.Fc4 [3.Fb5 a6 4.Fa4 Cf6 lent.] 3.Fc4 Suite. 3.d4 perd du temps. cxd4] 3...Fc5"  # the '[' of the second variation is lost
+    assert _stray_close(tokens(t)) is None
+    t = "1.e4 e5 2.h3 Ce coup est lent. d5 Les Noirs réagissent. 3.exd5"  # Black's reply between two comments
+    assert [m["san"] for m in replay(t)][-2:] == ["d5", "exd5"]
     print("moves.py self-check ok")
 
 
