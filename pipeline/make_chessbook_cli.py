@@ -1172,6 +1172,11 @@ def main():
                 if sum(m["ok"] for m in better) > sum(m["ok"] for m in replays[n]):
                     replays[n] = better
                     starts[n] = starts[n] or "diagram positions"
+    # a recap page ('Dans la partie : 15.Tc1! ... Dans la partie : ...') cites moves of a game printed further on, with no position
+    # to start from: none of them is played
+    for n in pages:
+        if len(re.findall(r"Dans la partie\s*:", texts[n])) >= 2:
+            replays[n] = []
     data = {n: page_data(n, blocks[n], pngs[n], replays[n]) for n in pages}
     for n in pages:  # text-layer pages: the page without its text, drawn under the text by the reader
         if (work / "pages" / f"p{n}_bg.png").exists():

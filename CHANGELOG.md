@@ -16,7 +16,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 
 ### Conversion
 
-- Fixed: the OCR could loop for ever on a first page (graphics card); a book whose PDF changed was still read from the old cache; a sliver of picture crashed the diagram search; a "]" read as "1" hid the rest of a game; "le plan de jouer Fd5" read as a move; a very pale diagram was dropped.
+- Fixed: the OCR could loop for ever on a first page (graphics card); a book whose PDF changed was still read from the old cache; a sliver of picture crashed the diagram search; a "]" read as "1" hid the rest of a game; "le plan de jouer Fd5" read as a move; a very pale diagram was dropped; the moves cited on a recap page were played from the games that follow.
 
 - The book now carries the game tree (`parent` and `game` on each legal move, `first_move` on diagrams), built from positions.
 - Diagrams: boards drawn stretched in width (up to 1.6) are read, also several on one page picture (Capablanca 1 p6); a drawing read as a few pieces is no longer kept as a diagram (Calcul de variantes 1 p1). On a wide picture, a board that fills little of it (a magnifier over a checkered ground) is no diagram.
