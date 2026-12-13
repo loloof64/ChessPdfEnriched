@@ -21,9 +21,24 @@ void main() {
     expect(tree.next('a3'), <String>[]);
     expect(tree.down('a2'), ['b2']);
     expect(tree.down('b2'), <String>[]);
-    expect(tree.up('b3'), 'a2');
+    expect(tree.up('b3'), 'a1'); // the move before the choice
     expect(tree.up('a2'), null);
-    expect(tree.up('c3'), 'b3');
+    expect(tree.up('c3'), 'b2');
+  });
+
+  test('alternatives to the first move: up goes to the start position', () {
+    Map<String, dynamic> r(String id, String? parent) => {...m(id, parent), 'before': 'start'};
+    final t = MoveTree([r('p1_m1', null), r('p1_m2', null), m('p1_m3', 'p1_m2')]);
+    final start = t.up('p1_m3')!;
+    expect(MoveTree.isStart(start), true);
+    expect(t.up('p1_m2'), start);
+    expect(t.next(start), ['p1_m1', 'p1_m2']);
+    expect(t.down('p1_m1'), ['p1_m2']);
+    expect(t.previous('p1_m1'), start);
+    expect(t.previous(start), null);
+    expect(t.first('p1_m3'), start);
+    expect(t.up('p1_m1'), null);
+    expect(t.up(start), null);
   });
 
   test('no parent keys: no tree', () {

@@ -6,23 +6,29 @@ class MoveTree {
       if (!m.containsKey('parent')) continue;
       final id = m['id'] as String, p = m['parent'] as String?;
       hasTree = true;
-      _parent[id] = p;
+      // the first moves played from one position of one page are alternatives: they hang from a 'start position' node
+      final from = p ?? (m['before'] == null ? null : '^${id.split('_').first} ${m['before']}');
+      _parent[id] = from;
       _children.putIfAbsent(id, () => []);
-      if (p != null) _children.putIfAbsent(p, () => []).add(id);
+      if (from != null) _children.putIfAbsent(from, () => []).add(id);
     }
   }
+
+  /// A start position (before any move), not a move: reached by `up` only.
+  static bool isStart(String id) => id.startsWith('^');
 
   bool hasTree = false;
   final _parent = <String, String?>{};
   final _children = <String, List<String>>{};
 
+  /// The start position of the line (before its first move); the first move itself when its position is not recorded.
   String? first(String id) {
     if (!_parent.containsKey(id)) return null;
     var c = id;
-    while (_parent[c] != null) {
+    while (_parent[c] != null && !isStart(_parent[c]!)) {
       c = _parent[c]!;
     }
-    return c;
+    return _parent[c] ?? c;
   }
 
   String? last(String id) {
@@ -34,6 +40,7 @@ class MoveTree {
     return c;
   }
 
+  /// The move before `id`, or the start position before the first move.
   String? previous(String id) => _parent[id];
 
   /// Moves that can follow: the main continuation first, then the variations.
@@ -46,12 +53,12 @@ class MoveTree {
     return _children[p]!.sublist(1);
   }
 
-  /// The move that a variation replaces, found from the nearest enclosing variation.
+  /// Out of the nearest enclosing variation: the position where it was chosen (the move before it, or the start position).
   String? up(String id) {
     String? c = id;
     while (c != null) {
       final p = _parent[c];
-      if (p != null && _children[p]!.first != c) return _children[p]!.first;
+      if (p != null && _children[p]!.first != c) return p;
       c = p;
     }
     return null;

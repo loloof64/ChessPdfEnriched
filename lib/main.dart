@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:io' as io;
 
 import 'package:archive/archive.dart';
@@ -10,6 +9,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:file_picker/file_picker.dart';
 import 'move_tree.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
@@ -279,7 +279,61 @@ class _ReaderPageState extends State<ReaderPage> {
   final _taps = <TapGestureRecognizer>[];
 
   @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  // the two buttons that may offer several moves: the arrow keys open their menu
+  final _nextKey = GlobalKey<PopupMenuButtonState<String>>();
+  final _downKey = GlobalKey<PopupMenuButtonState<String>>();
+
+  /// Arrow keys = the previous / next / up / down buttons (same menu when there are several moves). Global handler: it works
+  /// wherever the focus is, except in a text field (the arrows move the cursor) or under a dialog or menu.
+  bool _onKey(KeyEvent e) {
+    final k = e.logicalKey;
+    if (e is KeyUpEvent ||
+        ![LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown].contains(k) ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+      return false;
+    }
+    final t = widget.book.tree;
+    final id = selectedDiagram == null ? selected : null;
+    if (id == null || !t.hasTree) return false;
+    // several moves: the button's menu (arrows choose, Enter plays, Escape closes)
+    final menu = k == LogicalKeyboardKey.arrowRight
+        ? _nextKey.currentState
+        : k == LogicalKeyboardKey.arrowDown
+        ? _downKey.currentState
+        : null;
+    if (menu != null) {
+      if (e is KeyDownEvent) {
+        menu.showButtonMenu();
+        // the menu focuses no item by itself: focus the first one (the main move), so Enter plays it
+        // (two frames later: the menu takes the focus only once it is built)
+        final frames = WidgetsBinding.instance;
+        frames.addPostFrameCallback((_) => frames.addPostFrameCallback((_) => FocusManager.instance.primaryFocus?.nextFocus()));
+      }
+      return true;
+    }
+    final String? target;
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      target = t.previous(id);
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      target = t.next(id).firstOrNull;
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      target = t.up(id);
+    } else {
+      target = t.down(id).firstOrNull;
+    }
+    if (target != null && target != id) _goTo(target);
+    return true;
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _pageCtl.dispose();
     for (final t in _taps) {
       t.dispose();
@@ -306,16 +360,25 @@ class _ReaderPageState extends State<ReaderPage> {
 
   /// Selects a move of any page, switching to its page first.
   void _goTo(String id) {
-    final p = widget.book.pageOf(id);
+    final start = MoveTree.isStart(id);
+    final move = start ? widget.book.tree.next(id).first : id;
+    final p = widget.book.pageOf(move);
     if (p != page) {
       setState(() => page = p);
       _pageCtl.text = '$p';
     }
-    _pick(widget.book.moveById[id]!);
+    if (!start) return _pick(widget.book.moveById[id]!);
+    setState(() {
+      selected = id;
+      selectedDiagram = null;
+      lastUci = moveLabel = null;
+      fen = widget.book.moveById[move]!['before'] as String;
+      whiteToMove = fen.split(' ')[1] == 'w';
+    });
   }
 
   /// One navigation button: disabled with no target, direct with one, a menu of printed moves with several (main move first).
-  Widget _navButton(IconData icon, String tip, List<String> targets) {
+  Widget _navButton(IconData icon, String tip, List<String> targets, [Key? menuKey]) {
     if (targets.length <= 1) {
       return IconButton(
         icon: Icon(icon),
@@ -324,6 +387,7 @@ class _ReaderPageState extends State<ReaderPage> {
       );
     }
     return PopupMenuButton<String>(
+      key: menuKey,
       icon: Icon(icon),
       tooltip: tip,
       onSelected: _goTo,
@@ -352,10 +416,10 @@ class _ReaderPageState extends State<ReaderPage> {
       children: [
         _navButton(Icons.first_page, l.navFirst, on ? one(t.first(id)) : one(firstOfDiagram)),
         _navButton(Icons.chevron_left, l.navPrevious, on ? one(t.previous(id)) : []),
-        _navButton(Icons.chevron_right, l.navNext, on ? t.next(id) : []),
+        _navButton(Icons.chevron_right, l.navNext, on ? t.next(id) : [], _nextKey),
         _navButton(Icons.last_page, l.navLast, on ? one(t.last(id)) : []),
         _navButton(Icons.arrow_upward, l.navUp, on ? one(t.up(id)) : []),
-        _navButton(Icons.arrow_downward, l.navDown, on ? t.down(id) : []),
+        _navButton(Icons.arrow_downward, l.navDown, on ? t.down(id) : [], _downKey),
       ],
     );
   }
