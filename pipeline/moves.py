@@ -17,10 +17,10 @@ PIECES = {"fr": "CFTDR", "en": "NBRQK"}  # knight, bishop, rook, queen, king as 
 def _lang(lang):
     """(token regex, translate table to English SAN, piece letters) for a book language."""
     p = PIECES[lang]
-    san = rf"(?:0-0-0|0-0|O-O-O|O-O|[{p}]?[a-h]?[1-8]?x?[a-h][1-8](?:=[{p[:4]}]|(?<=[18])[{p[:4]}])?)[+#]?[!?]*"
+    san = rf"(?:0-0-0|0-0|O-O-O|O-O|[{p}]?[a-h]?[1-8]?x?[a-h][1-8](?:=[{p[:4]}]|(?<=[18])[{p[:4]}])?)(?:\+(?!-)|#)?[!?]*"  # ('+-' is the evaluation 'White wins', not a check)
     # a move number is not glued to a square ('e5.h3' is prose); the OCR sometimes drops the spaces ('e62.d4', 'cxd4f69.exf6', 'Ff40-012.0-0'),
     # so a move may be followed directly by a number, another pawn move, a castling or a prose word ('Ce2Opération')
-    tok = re.compile(rf"(?P<num>(?<![a-h])\d+(?:\.\.\.|\.(?!\.)))|(?P<move>{san})(?!(?!\d+\.|[a-h][1-8]|0-0|O-O|[A-Z]['’]?[a-zé]{{1,}})[A-Za-z0-9.])(?!=[A-Za-z])|(?P<semi>;)|(?P<open>[\[(])|(?P<close>[\])])|(?P<res>1-0|0-1|1/2-1/2)")
+    tok = re.compile(rf"(?P<num>(?<![a-h])\d+(?:\.\.\.|\.\.(?!\.)|\.(?!\.)))|(?P<move>{san})(?!(?!\d+\.|[a-h][1-8]|0-0|O-O|[A-Z]['’]?[a-zé]{{1,}})[A-Za-z0-9.])(?!=[A-Za-z])|(?:(?<=\d\.)|(?<=\d\.\s)|(?<=\.\.\.)|(?<=\.\.\.\s))(?P<cite>{san})(?=\.(?!\S))|(?P<semi>;)|(?P<open>[\[(])|(?P<close>[\])])|(?P<res>1-0|0-1|1/2-1/2)")
     return tok, str.maketrans(p, "NBRQK"), p
 
 
@@ -182,26 +182,45 @@ def tokens(text, lang="fr"):
     out, pos, parens = [], 0, 0
     tok, _, p = _lang(lang)
     text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
+    text = text.replace(".….", "...")  # '1.….Cf6': the classic OCR's writing of '1...Cf6'; same length
+    # the '(#)' / '{#}' mark of an exercise, its brackets often mixed up by the OCR ('(#}'): no parenthesis opens there; same length
+    text = re.sub(r"[({]\s*#\s*[)}]", lambda m: " " * len(m[0]), text)
     # moves chained with dashes are a plan told in a sentence ('par g3-Fg2-Ff4'), not moves played
     plan = [m.span() for m in re.finditer(rf"(?<![0-9a-zA-Z-])[{p}]?[a-h][1-8](?:-[{p}]?[a-h][1-8])+", text)]
+    # a numbered list of remarks ('1. Cd4 possible pour les Noirs' / '2. Cc3 mal placé'): two items in a row, a move then a plain word
+    item = rf"[{p}]?[a-h][1-8](?= [a-zà-ÿ]{{3,}})"
+    plan += [s.span(g) for s in re.finditer(rf"(?<![0-9.])(1\. {item})[^0-9]{{0,80}}?\s(2\. {item})", text) for g in (1, 2)]
     for m in tok.finditer(text):
-        if m.lastgroup == "move" and any(a <= m.start() < b for a, b in plan):
+        if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
         if m.group() == "(":
             parens += 1
         elif m.group() == ")":
             if parens:
                 parens -= 1
-            elif re.search(r"(?:^|[^\w.])[A-Za-z]$", text[max(0, m.start() - 2):m.start()]):
-                if text[:m.start() - 1].rstrip().endswith(","):
+            elif label := re.search(r"(?:^|[^\w.])([A-Za-z][1-9]?)$", text[max(0, m.start() - 3):m.start()]):
+                if text[:m.start() - len(label[1])].rstrip().endswith(","):
                     out.append(("semi", ";", m.start(), m.end()))  # '57.Ff1=, B) 56.Ff2': the OCR read the ';' between two alternatives as a comma
-                continue  # 'A)' / 'B)': the label of an alternative (no parenthesis open), not a closing parenthesis
+                continue  # 'A)' / 'A1)': the label of an alternative (no parenthesis open), not a closing parenthesis
         if text[pos:m.start()].strip(" \n\t,;:.()"):
             out.append(("prose", "", pos, m.start()))
         kind = m.lastgroup
-        out.append((kind, m.group(kind), m.start(), m.end()))
+        val = m.group(kind)
+        if kind == "num" and val.endswith("..") and not val.endswith("..."):
+            if not re.search(r"(?:\[|\b[Ss]i)\s*$", text[:m.start()]):
+                continue  # in mid-sentence it is a mention ('car 4..Cxe4 ne marche pas')
+            val += "."  # 'Si 1..Fb7', '[33..Txe4': Black's move printed with two dots
+        out.append((kind, val, m.start(), m.end()))
         pos = m.end()
-    return out
+    opened = []
+    for i, t in enumerate(out):
+        if t[1] == "(":
+            opened.append(i)
+        elif t[1] == ")" and opened:
+            opened.pop()
+    # a '(' never closed that opens a sentence ('(Question sur la théorie ...') is no variation: left in, the whole rest of the page would be one
+    unclosed = {i for i in opened if i + 1 < len(out) and out[i + 1][0] == "prose" and out[i + 1][3] - out[i + 1][2] >= 30}
+    return [t for i, t in enumerate(out) if i not in unclosed]
 
 
 def _close_ahead(toks, idx):
@@ -242,6 +261,28 @@ def _stray_close(toks, reach=60):
     return None
 
 
+def _recall(toks, idx, board, moves, table):
+    """For a move at idx that was played earlier: the position the line goes on from when it is only named again, else None. That is when Black's bare
+    move right after it is legal in the position announced by the next White number outside brackets ('22.exf6 ... 21.Tf6/ Rh7 [22...e5] 23.Dh4'):
+    the current one, or the one before the Black move of that number (a proposal of the commentary may have been played in between)."""
+    reply = next((t for t in toks[idx + 1:idx + 3] if t[0] != "prose"), None)
+    if not reply or reply[0] != "move":
+        return None
+    depth, after = 0, None
+    for kind, val, _, _ in toks[idx + 1:]:
+        depth += (kind == "open") - (kind == "close")
+        if depth < 0:
+            break
+        if depth == 0 and kind == "num":
+            after = val
+            break
+    if not after or after.endswith("..."):
+        return None
+    n = int(after.rstrip(".")) - 1
+    played = next((chess.Board(m["before"]) for m in reversed(moves) if m["ok"] and m.get("before") and m["ply"] == 2 * n), None)
+    return next((b.copy() for b in (board, played) if b and b.turn == chess.BLACK and b.fullmove_number == n and _legal(b, reply[1], table)), None)
+
+
 def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None, near=None, mains=None):
     """[{san, fen, ok, depth, ply, raw}] ; mainline + variations. Stops a line at its first illegal move.
     `anchors`: piece placements of diagrams. A move number that does not follow the board (or follows a dead line) may restart
@@ -260,6 +301,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
     _, table, pieces = _lang(lang)
     board, before_last = chess.Board(start) if start else chess.Board(), chess.Board(prev) if prev else None
     start_none = not start
+    initial = start in (None, chess.STARTING_FEN)  # (the caller gives the initial position to any page numbered from 1: no known position)
     stack, moves = [], []
     # runs of tokens without prose between them: a run is trusted if it holds a move number
     i = 0
@@ -297,6 +339,13 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
     for idx, (kind, val, start, end) in enumerate(toks):
         if idx == skip_move:
             continue
+        if kind == "num" and idx + 1 < len(toks) and toks[idx + 1][0] == "move":
+            ply = 2 * int(val.rstrip(".")) - (not val.endswith("..."))
+            same = next((m for m in reversed(moves) if m["ok"] and m["depth"] == len(stack) and m["ply"] == ply and m["raw"].rstrip("!?") == toks[idx + 1][1].rstrip("!?")), None)
+            if same and ply < 2 * board.fullmove_number - (board.turn == chess.WHITE) - 1 and (back := _recall(toks, idx + 1, board, moves, table)):
+                board, before_last, dead, skip_move = back, None, False, idx + 1  # a move of this line named again: not replayed, no return to a diagram
+                moves.append({**same, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})  # (still clickable)
+                continue
         implicit = {i for i in implicit if i < len(stack)}  # entries only leave the stack from the top
         if kind == "open" and bare_alt == idx - 1 and idx + 1 < len(toks) and toks[idx + 1][0] != "num":
             comment = True
@@ -309,7 +358,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 if not alt_ok or future(ob, idx) >= future(board, idx):
                     board, before_last, dead = ob.copy(), obl, od
                     stack.pop()
-        if anchors and kind == "num" and all(i in implicit for i in range(len(stack))) and idx + 1 < len(toks) and toks[idx + 1][0] == "move":
+        if anchors and kind == "num" and ((initial and not moves) or all(i in implicit for i in range(len(stack)))) and idx + 1 < len(toks) and toks[idx + 1][0] == "move":
             n, black = int(val.rstrip(".")), val.endswith("...")
             mismatch = dead or (board.fullmove_number, board.turn == chess.BLACK) != (n, black) or not _legal(board, toks[idx + 1][1], table)
             # a move the book omits explains a mismatch of one ply (recovered when the move is read): no other start position is needed
@@ -317,7 +366,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                            and _legal(before_last, toks[idx + 1][1], table) and not (moves and moves[-1]["raw"].rstrip("!?") == toks[idx + 1][1].rstrip("!?")))  # 'Si 3.Rh6': an alternative to the move just played
             # (an alternative to the last move is only the better reading when the line goes on from there: a new exercise often starts with a
             # move that was also legal before the last one ('1.Da3#' then, in the next exercise, '1.Fd5+'); a diagram that replays far more wins)
-            if mismatch and (alt_of_last or dead or not _skipped_move(board, to_san(toks[idx + 1][1], table), toks, idx + 1, val, table)):
+            first_move = initial and not moves  # 'the move 1.g4!!' under an exercise diagram: legal from the initial position too, a diagram that goes further wins
+            if (mismatch or first_move) and (alt_of_last or dead or val == "1." or not _skipped_move(board, to_san(toks[idx + 1][1], table), toks, idx + 1, val, table)):
                 cur = future(before_last, idx) if alt_of_last else 0 if dead else future(board, idx)
                 if start_none and board.ply() == 0 and (n, black) != (1, False):
                     cur = 0  # no start position was found: the initial position is only a default, not the game the number belongs to
@@ -368,8 +418,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             n, black = int(val.rstrip(".")), val.endswith("...")
             if n == board.fullmove_number and black == (board.turn == chess.BLACK) and _legal(board, toks[idx + 1][1], table):
                 dead = False
-        if kind == "num" and val == "1." and all(i in implicit for i in range(len(stack))) and board.ply() > 0 and idx + 1 < len(toks) and toks[idx + 1][0] == "move":
+        if kind == "num" and val == "1." and all(i in implicit for i in range(len(stack))) and board.ply() > 0 and idx + 1 < len(toks) and toks[idx + 1][0] == "move" \
+                and not (before_last is not None and before_last.fen() != chess.STARTING_FEN and before_last.fullmove_number == 1
+                         and before_last.turn == chess.WHITE and future(before_last, idx) >= 3):  # ('1.d5', '1.a3 exd4 2.cxd4': another try from that diagram)
             board, before_last, dead, stack, implicit = chess.Board(), None, False, [], set()  # "1." after moves have been played: a new game starts here
+            # ... unless it is a lone move of a sentence ('les coups 1.d5 ou 1.e3') on a page that started from a diagram numbered 1: that position again
+            first = next((chess.Board(m["before"]) for m in moves if m["ok"] and m["ply"] == 1 and m["before"] != chess.STARTING_FEN), None)
+            if first and (idx + 2 >= len(toks) or toks[idx + 2][0] == "prose") and _legal(first, toks[idx + 1][1], table):
+                board = first
         elif kind == "open" and not (bare_alt == idx - 1 and idx + 1 < len(toks) and toks[idx + 1][0] != "num"):  # (see the implicit alternative)
             stack.append((board, before_last, dead)); board = (before_last or board).copy(); dead = False; branch = board.copy()
         elif kind == "semi" and stack:  # sibling variation: restart from the same branch point
@@ -379,6 +435,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             while len(stack) > 1 and len(stack) - 1 in implicit:  # the bracket ends the unbracketed alternatives still open inside it
                 stack.pop()
             board, before_last, dead = stack.pop()
+        elif kind == "cite" and toks[idx - 1][0] == "num" and before_last is not None and moves and moves[-1]["raw"].rstrip("!?") != val.rstrip("!?"):
+            # only taken as an alternative to the move just played, and the line stays where it is: a mention of anything else must not move the game
+            n, black = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
+            if (before_last.fullmove_number, before_last.turn == chess.BLACK) == (n, black) and _legal(before_last, val, table):
+                after = before_last.copy()
+                mv = after.parse_san(to_san(val, table))
+                san = after.san(mv); after.push(mv)
+                moves.append({"raw": val, "san": san, "fen": after.fen(), "ok": True, "depth": len(stack) + (len(stack) - 1 not in implicit), "ply": after.ply(), "span": [toks[idx - 1][2], end], "uci": mv.uci(), "before": before_last.fen()})
         elif kind == "move":
             if comment and toks[idx - 1][0] == "prose" and stack and len(stack) - 1 in implicit and _legal(stack[-1][0], val, table):
                 board, before_last, dead = stack.pop()  # the first move after the comment, legal in the main line too: back to the main line
@@ -414,6 +478,17 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     alt = _legal(after, nxt[1][1], table)
             if dead or not (run_ok.get(idx) or (plausible_lone(val, pieces) and board.turn == chess.BLACK) or alt):
                 continue
+            if stack and idx > 0 and toks[idx - 1][0] == "num":
+                # '20...Dxf3? 21.Txh5 ) 11...Cd4' with the final ']' lost: the number says Black at move 11, the line is at White's 21st, and
+                # an enclosing line is exactly there: that line goes on (even when the move would be legal here for the other side)
+                n, black = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
+                if black != (board.turn == chess.BLACK) and n < board.fullmove_number and _legal(board, val, table):
+                    for lvl in range(len(stack) - 1, -1, -1):
+                        ob, obl, od = stack[lvl]
+                        if (ob.fullmove_number, ob.turn == chess.BLACK) == (n, black) and _legal(ob, val, table):
+                            board, before_last, dead = ob.copy(), obl, od
+                            del stack[lvl:]
+                            break
             mv = None
             try:
                 mv = board.parse_san(to_san(val, table))
@@ -421,6 +496,12 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 mv = _disambiguate(board, to_san(val, table), toks, idx, table)
             except ValueError:
                 pass
+            if mv is not None and not dead and before_last is not None and idx > 0 and toks[idx - 1][0] == "num":
+                # '16...Cd5' after 16...Cxe5: legal for White too, but the number says it is another Black move at 16 (read so below)
+                n_, blk_ = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
+                if (blk_ != (board.turn == chess.BLACK) and (before_last.fullmove_number, before_last.turn == chess.BLACK) == (n_, blk_)
+                        and _legal(before_last, val, table)):
+                    mv = None
             if mv is None and closed is not None and toks[closed[1]][1] == "]" and all(toks[k][0] in ("move", "num") for k in range(closed[1] + 1, idx)):
                 # a move right after a ']' (not a ')': that one closes a comment) that is illegal here but legal in the variation just closed: the OCR put the ']' too early
                 try:
@@ -577,7 +658,27 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
 
 def selfcheck():
     """python moves.py --check : OCR glitches seen in real books."""
+    assert [(m["san"], m["ok"]) for m in replay("1.e4 Si 1..c5 2.Cf3")] == [("e4", True), ("c5", True), ("Nf3", True)]
+    r = replay("1.e4 e5 2.Cf3 Les Blancs ont préféré 2.Fc4. La case d5. 2...Cc6")  # a numbered move ending a sentence: an alternative, the line goes on
+    assert [(m["san"], m["depth"]) for m in r] == [("e4", 0), ("e5", 0), ("Nf3", 0), ("Bc4", 1), ("Nc6", 0)], r
+    r = replay("1.e4 e5 2.Cf3 Cc6 3.Fc4 La défense tient à cause de 2.Cf3/ Fc5 [3...Cf6] 4.c3")  # a recall: Black's reply is played where the line is
+    assert [m["san"] for m in r if m["depth"] == 0] == "e4 e5 Nf3 Nc6 Bc4 Nf3 Bc5 c3".split(), r  # (the named move stays clickable)
+    r = replay("1.d4!! qui change tout. Les coups 1.d3 ou 1.Re2 sont possibles.", "4k3/8/8/8/8/8/3P4/4K3 w - - 0 1")  # not a new game
+    assert [(m["san"], m["ok"]) for m in r] == [("d4", True), ("d3", True), ("Ke2", True)], r
+    r = replay("Jouez 1.g4!! Si 1..Fb7 2.Tg1 gagne.", anchors=["rnb1k2r/p2p2pp/1p2p3/q1p2p2/2PP4/P1P5/1B1QPPPP/R3KB1R"], own=1)
+    assert [m["san"] for m in r if m["ok"]] == ["g4", "Bb7", "Rg1"], r  # the exercise diagram, not the initial position
     ok = lambda t: [m["san"] for m in replay(t) if m["ok"]]
+    assert ok("1.e4 1.….c5") == ["e4", "c5"]
+    r = replay("1.e4 e5 2.Cf3 [2.Cc3 A1) 2...Cf6 3.d3] 2...Cc6")  # 'A1)' is a label, not a closing parenthesis
+    assert all(m["ok"] for m in r), r
+    assert [t[1] for t in tokens("(#} 1...e5") if t[0] in ("open", "close")] == []
+    r = replay("1.d5 ou bien 1.a3 exd4 2.cxd4", None, anchors=["6k1/ppp2ppp/3p4/4p3/3PP3/2P5/PP3PPP/6K1"], own=1)
+    assert [m["san"] for m in r if m["ok"]] == ["d5", "a3", "exd4", "cxd4"], r  # two tries from one exercise diagram
+    r = replay("1.e4 e5 2.Cf3 Cc6 Préférable était 2...d6 ou 2...Cf6.")  # alternatives to Black's move, not White moves
+    assert [(m["san"], m["depth"]) for m in r][-2:] == [("d6", 1), ("Nf6", 1)], r
+    r = replay("1.e4 e5 2.Cf3 [2.Fc4 Cc6 3.Dh5 2...Cc6")  # lost ']': '2...Cc6' is the main line's, not White's 4th move in the variation
+    assert r[-1]["depth"] == 0 and r[-1]["ok"], r
+    assert ok("1.e4 e5\n1. Cd4 possible pour les Noirs\n2. Cc3 mal placé 2.Cf3") == ["e4", "e5", "Nf3"]  # a list of remarks, not moves
     assert ok("1.e4 e62.d4 d53.Cd2 Cf64.e5 Cfd75.c3 c56.Fd3 Cc67.Ce2 cxd48.cxd4f69.exf6") == \
         "e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 c3 c5 Bd3 Nc6 Ne2 cxd4 cxd4 f6 exf6".split()  # spaces dropped
     t = "1.e4 e6 2.d4 d5 3.Cd2 Cf6 4.h3 empeche e5.h3 puis un Cg4 possible. 4...c5"  # 'e5.h3' and a bare 'Cg4' in prose

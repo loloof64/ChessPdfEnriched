@@ -1,3 +1,31 @@
+# 13 déc. 2026 : ordre convenu avec Laurent
+Toutes les corrections notées d'abord ; ensuite seulement génération, check, retour de Laurent ; puis les livres restants (non vérifiés ensemble) par tranches de 10.
+- Fait : PC12 p6 « 16...Te8?! » et p7 « 20...Fd6 » de nouveau cliquables (`wordboxes.block_stream`, self-check OK).
+- Fait : F5 p8, 3 diagrammes justes (`framed` : découpe sur le cadre quand il est étiré de 1,1 à 1,6 ; repli sur l'image entière sinon). Vérifié sur 11 images témoins seulement : la passe complète reste à faire. L'essai « retirer les marges » est abandonné (cassait 7 diagrammes justes).
+- Fait : PC12 p12 « 21.Tf6. » (coup numéroté en fin de phrase, ajouté seulement comme alternative au dernier coup). Comparaison texte seul sur les livres : +2 coups, aucun illégal de plus.
+- Fait : PC12 p13 (`_recall` : un coup rappelé ne fait plus revenir en arrière ; 59 coups, 0 illégal). Texte seul sur les livres : 4 pages changées, aucune pire.
+- Fait : PC12 p5 (13 coups, 0 illégal ; livre entier 173 coups, 0 illégal). Texte seul sur les livres : 11 pages changées, +142 coups, -10 illégaux ; à surveiller : livre « 9 » p5 (26/5 -> 25/4).
+- Fait : Capablanca 1 p4/p5/p7 lus (6 diagrammes contrôlés à l'œil ; tour g5 p7 corrigée par la position de partie). p4 corrigé aussi : « exd5 » ÉTAIT imprimé, sauté par l'OCR (ma note était fausse ; toujours vérifier sur l'image), `wordboxes.fill_replies` ; 0 illégal dans le livre.
+- Fait : Capablanca 1 p6 (capture d'écran) : 53 coups, 0 illégal, tous cliquables, 3 diagrammes (`screenshot_page`). Les autres pages de ce type (38 comptées, non vérifiées) sont prises automatiquement à la régénération : à contrôler.
+- Fait : Zone sensible G4 : 0 illégal. F5 : p1 : diagrammes style bois + flèches toujours à vérifier. `read_diagram` ne garde la lecture découpée sur le cadre que si elle diffère de plus de 2 cases (sinon F5 p2 : cavalier lu pion).
+- Fait : Maroczy 2 (0 illégal, 1053 coups ; `wordboxes.fill_brackets`) et PC12 p9 (« 16...Cd5 ou 16...Cb6 », notée par erreur sous Maroczy 2).
+- Fait : F5 p7 « 19...dxe5 » (« ) » perdue ; ma note « impossible » était fausse). Les 5 livres retraités : 0 illégal.
+- Ensuite (Laurent) : les 8 « Comment réfléchir », PDF au contenu et à l'ordre CHANGÉS : refaire de zéro, sans cache ni comparaison avec les anciens.
+- Fait : Position critique 9 (666 coups, 0 illégal, 8 diagrammes vérifiés).
+- Fait : Réti 1 (366 coups, 0 illégal, 5 diagrammes changés vérifiés) et Roi au centre (392 coups, 0 illégal).
+- Fait : Capablanca 2 (742 coups, 0 illégal ; p3/p4/p5 : 5 diagrammes désormais lus, contrôlés à l'œil ; p6 « d6+ » réglé). Aucun code modifié pour ce livre.
+- Fait : F5 p1, cavalier e6 lu pion sur 3 diagrammes (`base_kinds` / BASE_SURE) ; les 12 diagrammes modifiés du livre contrôlés à l'œil, 667 coups, 0 illégal. La règle est nouvelle et vérifiée sur F5 seulement : regarder les diagrammes qu'elle change à la passe complète.
+- Reste : la passe complète, avec l'accord de Laurent. ATTENDRE : Laurent doit d'abord réorganiser le contenu (dossier Finales notamment).
+
+---
+
+# 13 déc. 2026 : Zone sensible F5 p8, essais (aucun code modifié)
+- Seuil 1,15 dans `unstretch` : ne corrige qu'un des 3 diagrammes (d2) ; inutile de lancer `mid_ratio.py`.
+- Cause : ces images ne sont pas vraiment étirées ; le point « trait aux Noirs » et les marges trompent `find_board`. Forcer la compression lit juste les 3, mais le score de damier ne permet pas de le décider.
+- Piste : retirer les bandes étroites séparées par un blanc avant lecture : d2 et d3 justes, d1 inchangé, d4 rejeté (None). À mesurer sur tous les caches avant de toucher au code (plus de 10 min).
+
+---
+
 # REPRENDRE ICI (arrêt du 12 déc. 2026)
 
 Fait, NON commité (`moves.py`, `make_chessbook_cli.py`, `CHANGELOG.md`, ce fichier) ; self-checks des deux scripts OK ; aucune régénération :
@@ -8,7 +36,7 @@ Fait, NON commité (`moves.py`, `make_chessbook_cli.py`, `CHANGELOG.md`, ce fich
 1. Zone sensible F5 p8 (d2-d4, rapport 1,19, colonnes décalées) : mesurer l'effet de la compression dès 1,15 au lieu de 1,2 dans `unstretch` :
    `cd pipeline && .venv/bin/python work/frame/mid_ratio.py /tmp/mid.pkl` (progression [i/113], plus de 10 min ; arrêtée à ~10/113). Vérifier à l'œil chaque lecture changée.
 2. Pages « capture d'écran » : VÉRIFIER le tableau ci-dessous avant toute correction.
-3. Pièces blanches perdues sur échiquiers hachurés (sans doute un réentraînement) ; crochets perdus par l'OCR ; restes PC12, G4 p2/p3, Capablanca 2 p6 « d6+ ».
+3. Pièces blanches perdues sur échiquiers hachurés (sans doute un réentraînement) ; crochets perdus par l'OCR ; restes PC12, Capablanca 2 p6 « d6+ ».
 4. Avec l'accord de Laurent : passe complète `work/frame/regress.py` (~1 h 30, séquentielle), puis commit sans tag et régénération.
 Demande lecteur (plus tard) : afficher le nombre de diagrammes détectés sur la page.
 
@@ -33,7 +61,7 @@ Demande lecteur (plus tard) : afficher le nombre de diagrammes détectés sur la
 - Maroczy 2 (signalé le 12 déc., reste OK) : p7 coups rouges. L'OCR a perdu deux crochets : le « [ » avant « 13.Cd5 » et le second « ] » après « 2011 [7]] ». Le « ] » orphelin fait croire à `moves._stray_close` que le « ] » après « rapidement. » était trop tôt, et il l'ignore : 11.Dd2 reste dans la variante. Vérifié : en rajoutant les deux crochets au texte, la relecture donne 158 coups, 0 illégal (sans diagrammes). Piste : ne pas neutraliser un « ] » suivi d'un numéro qui reprend exactement la ligne principale.
 - p9 « 16...Cd5 ou 16...Cb6 » : Cd5 rejoué comme 17e coup BLANC après Cxe5 (devrait être une alternative noire à Cxe5), Cb6 absent.
 
-**Correctif lecture du texte (12 déc., `moves.py`, non commité, pas de passe complète ni de régénération)** : « l » lu pour « 1 » ; plans à tirets (« g3-Fg2-Ff4 ») ignorés ; « e5!= » reconnu ; réponse noire sans numéro entre deux commentaires ; `_stray_close` n'ignore plus un « ] » après lequel la numérotation recule. Comparaison texte seul (sans diagrammes) sur les chessbooks livrés : 28 pages changées, coups jouables 1669 -> 2299, illégaux 76 -> 29. Réglés : Sacrifice 4 p3, PC9 p10, G4 p6, F5 p8. Restent : crochets perdus par l'OCR (Maroczy 2 p7, PC9 p4, Roi au centre p4, Réti 1 p3), « d6+ » Capablanca 2 p6, PC12, G4 p2/p3. Capablanca 1 p4 « 21.Cxd7+- » n'est PAS un bug de lecture : le 20e coup noir n'est pas imprimé.
+**Correctif lecture du texte (12 déc., `moves.py`, non commité, pas de passe complète ni de régénération)** : « l » lu pour « 1 » ; plans à tirets (« g3-Fg2-Ff4 ») ignorés ; « e5!= » reconnu ; réponse noire sans numéro entre deux commentaires ; `_stray_close` n'ignore plus un « ] » après lequel la numérotation recule. Comparaison texte seul (sans diagrammes) sur les chessbooks livrés : 28 pages changées, coups jouables 1669 -> 2299, illégaux 76 -> 29. Réglés : Sacrifice 4 p3, PC9 p10, G4 p6, F5 p8. Restent : crochets perdus par l'OCR (réglés depuis, voir en haut), « d6+ » Capablanca 2 p6, PC12, G4 p2/p3. Capablanca 1 p4 « 21.Cxd7+- » n'est PAS un bug de lecture : le 20e coup noir n'est pas imprimé.
 
 ---
 

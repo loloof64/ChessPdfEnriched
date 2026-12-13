@@ -8,6 +8,7 @@ and put clickable overlays on it.
 Usage as a script: wordboxes.py PAGE.png   (prints the classic OCR lines found)
 """
 import difflib
+import re
 import json
 import sys
 from pathlib import Path
@@ -55,10 +56,16 @@ def block_stream(lines, bbox):
         cx = (min(b[0] for b in boxes) + max(b[2] for b in boxes)) / 2
         cy = (min(b[1] for b in boxes) + max(b[3] for b in boxes)) / 2
         if x0 - 4 <= cx <= x1 + 4 and y0 - 4 <= cy <= y1 + 4:
-            inside.append((cy, min(b[0] for b in boxes), text, boxes))
-    inside.sort(key=lambda r: (round(r[0] / 8), r[1]))
+            height = max(b[3] for b in boxes) - min(b[1] for b in boxes)
+            inside.append((cy, min(b[0] for b in boxes), height, text, boxes))
+    rows = []  # pieces whose centres are within half a line height are one visual line, whatever their few pixels of offset
+    for r in sorted(inside, key=lambda r: r[0]):
+        if rows and r[0] - rows[-1][0][0] < rows[-1][0][2] / 2:
+            rows[-1].append(r)
+        else:
+            rows.append([r])
     text, boxes = "", []
-    for _, _, t, b in inside:
+    for _, _, _, t, b in (r for row in rows for r in sorted(row, key=lambda r: r[1])):
         text += t + " "
         boxes += b + [None]  # the joining space has no box
     return text, boxes
@@ -128,6 +135,73 @@ def fill_moves(blocks, lines, pairs, labels=("text", "figure_title", "vision_foo
                 b["block_label"] = "text" if b["block_label"] != "paragraph_title" else b["block_label"]
             if b["block_label"] in ("figure_title", "vision_footnote") and pairs(b["block_content"]) > 0:
                 b["block_label"] = "text"  # book text, whatever the OCR called it (a caption under a diagram that continues the game)
+    return blocks
+
+
+def fill_replies(blocks, lines, tokens):
+    """Puts back a Black reply the main OCR skipped ('... 20.cxd5 comment / exd5 21.Cxd7': 'exd5' lost at a line start): only between
+    two White moves numbered N-1 and N of a block, when the classic OCR reads a bare move right before 'N.' and the same move after it."""
+    def moves_of(text):
+        return [t for t in tokens(text) if t[0] != "prose"]
+    bare = lambda v: v.rstrip("!?+#")
+    for b in blocks:
+        if b["block_label"] != "text":
+            continue
+        seen = moves_of(block_stream(lines, b["block_bbox"])[0])
+        for before, reply, num, move in zip(seen, seen[1:], seen[2:], seen[3:]):
+            if before[0] == "num" or reply[0] != "move" or num[0] != "num" or num[1].endswith("...") or move[0] != "move":
+                continue
+            mine = moves_of(b["block_content"])
+            for p, q, n, m in zip(mine, mine[1:], mine[2:], mine[3:]):
+                if (p[0], q[0], n[1], m[0]) == ("num", "move", num[1], "move") and p[1] == f"{int(num[1][:-1]) - 1}." and bare(m[1]) == bare(move[1]):
+                    b["block_content"] = b["block_content"][:n[2]] + reply[1] + " " + b["block_content"][n[2]:]
+                    break
+    return blocks
+
+
+def fix_evaluations(blocks, lines):
+    """The main OCR sometimes writes '+- ]' and what follows as '+7...' (Zone sensible F5 p5: brackets lost, move numbers wrong): a text
+    block with that garble takes the classic OCR's text when the latter reads more '+-' in it."""
+    for b in blocks:
+        if b["block_label"] == "text" and "+7..." in b["block_content"]:
+            new = block_stream(lines, b["block_bbox"])[0].strip()
+            if new.count("+-") > b["block_content"].count("+-"):
+                b["block_content"] = new
+    return blocks
+
+
+def fix_cut_moves(blocks, lines, pairs):
+    """A move the main OCR cut short before the next number ('2. Cf 3. Fc6' for '2.Cf3 Cc6', Zone sensible G4 p2): the block takes the
+    classic OCR's text when that one has no such cut and more numbered moves."""
+    cut = re.compile(r"\b\d+\.\s*[CFTDR][a-h]?\s+\d+\.|\b[a-h]x\d")  # also a capture without its file ('fx66', 'fx5' for 'fxe6', 'fxe5')
+    for b in blocks:
+        if b["block_label"] == "text" and cut.search(b["block_content"]):
+            new = block_stream(lines, b["block_bbox"])[0].strip()
+            if not cut.search(new) and pairs(new) >= pairs(b["block_content"]):
+                b["block_content"] = new
+    return blocks
+
+
+def fill_brackets(blocks, lines, context=4):
+    """Puts back the square brackets and closing parentheses the main OCR lost ('[ 13.Cd5', '2011 [7]]': Maroczy 2 p7; '18.Cd5))': Zone sensible F5 p7), where the classic OCR reads the same
+    `context` characters on both sides (spaces apart) with a bracket between them: without it a variation swallows the main line."""
+    for b in blocks:
+        if b["block_label"] != "text":
+            continue
+        text = b["block_content"]
+        at = [i for i, c in enumerate(text) if not c.isspace()]  # positions of the compared characters in the text
+        mine = "".join(text[i] for i in at)
+        other = "".join(block_stream(lines, b["block_bbox"])[0].split())
+        ops = difflib.SequenceMatcher(None, mine, other, autojunk=False).get_opcodes()
+        add = []
+        end = ("equal", 0, context, 0, 0)  # a bracket opening or closing the block has nothing before or after it
+        for before, (tag, i1, _, j1, j2), after in zip([end] + ops, ops, ops[1:] + [end]):
+            if (tag == "insert" and set(other[j1:j2]) <= set("[])") and before[0] == after[0] == "equal"
+                    and before[2] - before[1] >= context and after[2] - after[1] >= context):
+                add.append((0 if not i1 else at[i1 - 1] + 1 if other[j1] in "])" else at[i1], other[j1:j2]))
+        for pos, bracket in reversed(add):
+            text = text[:pos] + bracket + text[pos:]
+        b["block_content"] = text
     return blocks
 
 
@@ -215,13 +289,28 @@ def selfcheck():
     blocks = [blk(0, full), blk(500, full), blk(1000, full), blk(1500, "Voici une partie.")]
     line = lambda y, t: {"pieces": [(t, [10.0, y, 500.0, y + 20.0])]}
     lines = [line(1510, "Voici une partie."), line(1540, full[:200]), line(1570, full[200:])]
+    piece = lambda x, y, t: {"pieces": [(t, [x, y, x + 100.0, y + 40.0])]}  # a word set 2 px higher stays at the end of its line
+    assert block_stream([piece(400.0, 103.0, "16.d4"), piece(0.0, 105.0, "jouant")], [0, 90, 600, 160])[0] == "jouant 16.d4 "
+    from moves import tokens
+    lost = blk(0, "20.cxd5 Le problème reste entier. 21.Cxd7+-")
+    assert fill_replies([lost], [line(10, "20.cxd5 Le problème reste entier."), line(60, "exd5 21.Cxd7+-")], tokens)[0]["block_content"].endswith("entier. exd5 21.Cxd7+-")
+    bad = blk(0, "11.Cf5+7...Fe7")
+    assert fix_evaluations([bad], [line(10, "11.Cf5+- ] 7...Fe7")])[0]["block_content"] == "11.Cf5+- ] 7...Fe7"
+    bad = blk(0, "1.e4 e5 2. Cf 3. Fc6")
+    n = lambda t: len(re.findall(r"\d\.\s*\S\S", t))
+    assert fix_cut_moves([bad], [line(10, "1.e4 e5 2.Cf3 Cc6 3.Fc4")], n)[0]["block_content"].endswith("3.Fc4")
+    lost = blk(0, "rapidement. 13.Cd5 suite (2011 [7] 14.a4")
+    assert fill_brackets([lost], [line(10, "rapidement. [ 13.Cd5 suite (2011 [7]] 14.a4")])[0]["block_content"] == "rapidement. [13.Cd5 suite (2011 [7]] 14.a4"
+    first = blk(0, "27.Cxa7+ Rb7")
+    assert fill_brackets([first], [line(10, "] 27.Cxa7+ Rb7")])[0]["block_content"] == "]27.Cxa7+ Rb7"
+    last = blk(0, "email ICCF 2011 [7]")
+    assert fill_brackets([last], [line(10, "email ICCF 2011 [7]]")])[0]["block_content"] == "email ICCF 2011 [7]]"
     assert [b["block_bbox"][1] for b in sparse_blocks(blocks)] == [1500]
     fill_sparse(blocks, lines)
     assert blocks[3]["block_content"].startswith("Voici une partie. 1.e4 c5") and blocks[0]["block_content"] == full  # others untouched
     short = [blk(0, "ab"), blk(500, "cd")]  # fewer than 3 text blocks: no baseline to compare with
     assert sparse_blocks(short) == []
     # a line of moves the main OCR gave no block at all ('31.g4' above a diagram) is added before the text block below it in its column
-    import re
     mv = lambda t: bool(re.search(r"\d+\.+\s*[A-Za-z]", t))
     left = {"block_label": "text", "block_bbox": [0, 100, 400, 800], "block_content": "30.Tf2 a6"}
     right = {"block_label": "text", "block_bbox": [500, 300, 900, 700], "block_content": "Après avoir repoussé. 31...Cc8"}

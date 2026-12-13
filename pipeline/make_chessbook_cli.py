@@ -27,7 +27,7 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import autocrop
 from autocrop import candidate_boxes, find_board
@@ -36,7 +36,7 @@ from parity import parity
 from export_chessbook import FIGURE, KEEP, build_tree, column_order, joined_text, page_data, text_blocks
 from moves import replay, tokens
 from trait import dot_turn
-from wordboxes import Classic, add_orphans, coordinate_flip, fill_moves, fill_sparse, move_rects_ocr, move_rects_textlayer
+from wordboxes import Classic, add_orphans, coordinate_flip, fill_brackets, fill_moves, fill_replies, fix_cut_moves, fix_evaluations, fill_sparse, move_rects_ocr, move_rects_textlayer
 from orientation import orient
 from plausibility import add_missing_king, colors_only_differ, issues, repair_king_colors
 
@@ -45,6 +45,7 @@ MAX_EMBEDDED_PER_PAGE = 60
 Image.MAX_IMAGE_PIXELS = 100_000_000  # explicit PIL limit (it raises above twice this) for rendered pages and extracted images
 CONFIDENT = 0.95  # mean per-square probability above which a diagram reading is not second-guessed by a finer crop search
 TRUSTED = 0.99  # fine-tuned reading below this mean confidence is double-checked with the base model...
+BASE_SURE = 0.999  # the base model this sure overrules a less sure fine-tuned one on the kind of a piece (base_kinds)
 MAX_VIVID = 0.002  # ...unless the diagram has arrows/highlights (share of bright saturated pixels): the fine-tuned model is trained for them, the base invents pieces there
 WEAK_BOARD_SCORE = 3.0  # below it, a board found in a slightly off-square picture may be a 6x6 sub-board (unstretch)
 MISSED_BOARD_SCORE = 2.0  # same score, for a picture that is only a candidate (missed_boards)
@@ -259,21 +260,35 @@ def dedupe(blocks):
     return blocks
 
 
-def page_blocks(pdf, doc, n, dpi, work, ocr, min_words):
-    cache = work / "blocks" / f"p{n}.json"
-    if cache.exists():
-        return json.loads(cache.read_text()), "cache"
+def screenshot_page(blocks, size, lang):
+    """A text-layer page with no move in its text but a big picture: maybe a game pasted as a screen capture (Capablanca 1 p6)."""
+    area = lambda b: (b["block_bbox"][2] - b["block_bbox"][0]) * (b["block_bbox"][3] - b["block_bbox"][1])
+    return (any(b["block_label"] == "image" and area(b) > .3 * size[0] * size[1] for b in blocks)
+            and not has_moves(" ".join(b["block_content"] for b in blocks), lang))
+
+
+def page_blocks(pdf, doc, n, dpi, work, ocr, min_words, lang):
+    cache, bg_png = work / "blocks" / f"p{n}.json", work / "pages" / f"p{n}_bg.png"
     png = render(pdf, n, dpi, work)
+    if cache.exists():
+        blocks = json.loads(cache.read_text())
+        if not (bg_png.exists() and screenshot_page(blocks, Image.open(png).size, lang)):  # (else: a text layer read before captures were)
+            return blocks, "cache"
     words = len(subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], text=True).split())
     if words >= min_words:
         k = dpi / 72
         imgs = image_blocks(doc, n, k, work)
         lines = text_layer_blocks(pdf, n, k)
-        info, bg = strip_text(doc, n, k)
-        bg.save(work / "pages" / f"p{n}_bg.png")
-        for b in lines:
-            b["style"] = style_of(b["block_bbox"], info, k)
-        blocks, how = lines + imgs, "text layer"
+        read = ocr.read_page(png) if screenshot_page(lines + imgs, Image.open(png).size, lang) else []
+        if has_moves(" ".join(b["block_content"] for b in read), lang):  # read and shown as a scanned page: the original, with zones on its moves
+            bg_png.unlink(missing_ok=True)
+            blocks, how = read, "OCR"
+        else:  # ponytail: a big picture without moves is OCRed again on every run; mark it in the cache if that gets slow
+            info, bg = strip_text(doc, n, k)
+            bg.save(bg_png)
+            for b in lines:
+                b["style"] = style_of(b["block_bbox"], info, k)
+            blocks, how = lines + imgs, "text layer"
     else:
         blocks, how = ocr.read_page(png), "OCR"
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -444,6 +459,25 @@ def clear_arrows(model, im, r):
                 if n.piece_at(s):
                     board.set_piece_at(q, n.piece_at(s))
     return oriented, conf, flipped, sure, raw, box
+
+
+def base_kinds(r, other, known=frozenset()):
+    """The reading `r` (oriented, confidence, flipped, sure, raw, box) with the kind of one or two pieces taken from `other`, the base model's (raw board,
+    confidence, box) of the same crop, when that one is sure (BASE_SURE), `r` is not, and they differ on nothing else: same squares occupied, same colours
+    (Zone sensible F5 p1: the knight on e6 read as a pawn at 0.99 on three boards). Never a queen (the base invents them), never against a game position."""
+    oriented, conf, flipped, sure, raw, box = r
+    board, sureness = other[0], other[1]
+    diff = [s for s in range(64) if raw.piece_at(s) != board.piece_at(s)]
+    if conf >= BASE_SURE or sureness < BASE_SURE or not 1 <= len(diff) <= 2 or any(
+            not raw.piece_at(s) or not board.piece_at(s) or raw.color_at(s) != board.color_at(s) or board.piece_at(s).piece_type == chess.QUEEN for s in diff):
+        return r
+    new, new_raw = oriented.copy(), raw.copy()
+    for s in diff:
+        new_raw.set_piece_at(s, board.piece_at(s))
+        new.set_piece_at(63 - s if flipped else s, board.piece_at(s))
+    if oriented.board_fen() in known and new.board_fen() not in known:
+        return r
+    return new, conf, flipped, sure, new_raw, box
 
 
 def fill_twins(im, r, cell=32, shift=2):
@@ -683,7 +717,42 @@ def surer(conf, best_conf, flattened):
     return conf > best_conf + (FLATTEN_MARGIN if flattened else 0)
 
 
+def framed(im):
+    """The picture cut on the printed frame of a board drawn wider than high (by 1.1 to MAX_RATIO) and squeezed to square, or None.
+    Coordinates and the side-to-move dot mislead find_board on such pictures (Zone sensible F5 p8: shifted columns); the frame gives the board itself."""
+    dark = np.asarray(im.convert("L")) < 200
+    least = .6 * min(im.size)
+    def long_lines(a):  # rows of `a` holding an unbroken dark run of at least `least` pixels
+        out = []
+        for i, v in enumerate(a):
+            edges = np.flatnonzero(np.diff(np.concatenate(([0], v.astype(np.int8), [0]))))
+            if len(edges) and (edges[1::2] - edges[::2]).max() >= least:
+                out.append(i)
+        return out
+    xs, ys = long_lines(dark.T), long_lines(dark)
+    if not xs or not ys:
+        return None
+    w, h = xs[-1] + 1 - xs[0], ys[-1] + 1 - ys[0]
+    if not (min(w, h) >= least and 1.1 <= w / h <= MAX_RATIO):
+        return None
+    pad = 3  # a tighter cut loses pieces on the edge files
+    cut = im.crop((xs[0] - pad, ys[0] - pad, xs[-1] + 1 + pad, ys[-1] + 1 + pad))
+    return cut.resize((min(cut.size),) * 2)
+
+
 def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=MIN_BOARD_SCORE):
+    """The picture as is, or the board cut on its printed frame when the picture has a stretched one and the two readings differ a lot
+    (a shifted crop). On a square or two the reading of the picture as is stays: the cut one is surer of itself without being righter
+    (Zone sensible F5 p2: a knight read as a pawn) and would not be checked by the second model."""
+    plain = double_read(model, im, known, base, flip, min_score)
+    cut = framed(im)
+    r = double_read(model, cut, known, base, flip, min_score) if cut is not None else None
+    if not r or not plain:
+        return r or plain
+    return r if r[0].board_fen() in known and plain[0].board_fen() not in known or squares_apart(r[0], plain[0]) > 2 else plain
+
+
+def double_read(model, im, known=frozenset(), base=None, flip=None, min_score=MIN_BOARD_SCORE):
     """Double reading: the fine-tuned `model` first; when it is not sure of itself (confidence < TRUSTED and no arrows or highlights, e.g. a print style it was
     not fine-tuned on: hatched squares make it invent queens) the original `base` model also reads (the image as is, then with its hatching
     flattened), and a reading wins if it is more confident and plausible (never over a reading that a game of the book confirms).
@@ -718,9 +787,27 @@ def read_diagram(model, im, known=frozenset(), base=None, flip=None, min_score=M
                     r2 = (oriented, r2[1], flipped, sure, raw, r2[5])
                 best = r2
     best = fill_twins(im, clear_arrows(model, im, best))
+    if base is not None and best[1] < BASE_SURE:
+        best = base_kinds(best, read_boxes(base, im, [best[5]])[0], known)
     # (a reading that is not plausible or not confident: up to 4 squares away; one the readers merely disagree on: 2, a printed variation can be 2-3 squares from a game position)
     flawed = issues(best[4]) or best[1] < CONFIDENT
-    if known and best[0].board_fen() not in known and (flawed or len({c[0].board_fen() for c in cands}) > 1) and (hit := snap_to_known(cands, known, 4 if flawed else 2)):
+    hit = None
+    if known and best[0].board_fen() not in known:
+        # the same pieces on the same squares as ONE game position, only colours differ (an outlined rook read black, surely): the game is right
+        twins = [k for k in known if colors_only_differ(chess.Board(k + " w - - 0 1"), best[0])]
+        if len(twins) == 1:
+            hit = (best, twins[0])
+        elif flawed or len({c[0].board_fen() for c in cands}) > 1:
+            hit = snap_to_known(cands, known, 4 if flawed else 2)
+        if not hit and base is not None and (r2 := _read_diagram(base, im, known, flip)):
+            # the second model reads a position of the game next to the first one's: the game is right, also about which way up (unless the coordinates say)
+            turned = lambda b: b.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb)))
+            for turn in (False, True) if flip is None else (flip,):
+                second, first = (turned(r2[4]), turned(best[4])) if turn else (r2[4], best[4])
+                if second.board_fen() in known and squares_apart(second, first) <= 3:
+                    hit = ((second, r2[1], turn), second.board_fen())
+                    break
+    if hit:
         c, fen = hit
         oriented = chess.Board(fen + " w - - 0 1")
         raw = oriented.transform(lambda bb: chess.flip_vertical(chess.flip_horizontal(bb))) if c[2] else oriented  # (c[2] = the reading was upside down)
@@ -857,6 +944,18 @@ def infer_start(text, lang, others):
 
 def selfcheck():
     """python make_chessbook_cli.py --check : OCR defects of the text blocks."""
+    pawn, knight = chess.Board("4k3/8/4p3/8/8/8/8/4K3 w - - 0 1"), chess.Board("4k3/8/4n3/8/8/8/8/4K3 w - - 0 1")
+    read = (pawn, .99, False, True, pawn, (0, 0, 1, 1))
+    assert base_kinds(read, (knight, 1.0, None))[0].board_fen() == knight.board_fen()
+    assert base_kinds(read, (knight, .99, None)) is read and base_kinds(read, (knight, 1.0, None), {pawn.board_fen()}) is read
+    big = {"block_label": "image", "block_content": "", "block_bbox": [0, 0, 80, 60]}
+    line = lambda t: {"block_label": "text", "block_content": t, "block_bbox": [0, 0, 1, 1]}
+    assert screenshot_page([line("La conquête de l'espace"), big], (100, 100), "fr") and not screenshot_page([line("35.Re2 Rg8"), big], (100, 100), "fr")
+    pic = Image.new("L", (290, 240), 255)  # a frame stretched in width, a side-to-move dot beside it
+    draw = ImageDraw.Draw(pic)
+    draw.rectangle((20, 15, 254, 219), outline=100)
+    draw.ellipse((270, 20, 282, 32), fill=0)
+    assert framed(pic).size == (211, 211) and framed(Image.new("L", (290, 240), 255)) is None
     mk = lambda t: {"block_label": "text", "block_bbox": [0, 0, 1, 1], "block_content": t}
     a = mk("13...Cd8 Le Cavalier. 14.a4! Poursoit le plan de clarification à l'aile dame. 14...Tb8 [14...bxa4 15.Fxa4+- La case c4.] 15.axb5 Ouvre la colonne a. 15...axb5")
     b = mk("Poursuit le plan de clarification à l'aile dame. 14...Tb8 [ 14...bxa4 15.Fxa4+- La case c4.] 15.axb5 Ouvre la colonne a. 15...axb5 Les Blancs dominent.")
@@ -874,7 +973,6 @@ def selfcheck():
     assert orient_as(k, True)[0].board_fen() == "5k2/6p1/8/6Q1/6K1/8/8/8"  # shown with Black at the bottom: turned round
     assert orient_as(k, None)[0].board_fen() == orient(k)[0].board_fen()  # no coordinates: the guess
     # piece colours read off the image: black pieces are filled (dark), white ones only outlined; the readers mix them up on small prints
-    from PIL import ImageDraw
     im = Image.new("RGB", (160, 160), "white")
     dr = ImageDraw.Draw(im)
     for name, black in (("e3", True), ("d5", True), ("f5", True), ("e8", False), ("e4", False), ("e2", False)):
@@ -900,7 +998,6 @@ def selfcheck():
     assert board_before({"san": "Qb6", "uci": "d6b6", "fen": "6rk/4b1r1/1Q6/Pp1p1p2/1P3R1P/4qBP1/6RK/8 b - - 1 1"}) == "6rk/4b1r1/3Q4/Pp1p1p2/1P3R1P/4qBP1/6RK/8"
     assert board_before({"san": "Qxb6", "uci": "d6b6", "fen": "6rk/4b1r1/1Q6/8/8/8/6RK/8 b - - 0 1"}) is None
     # a board the OCR missed (inside a page-sized table): found from the ink left once the text lines are erased
-    from PIL import ImageDraw
     pg = Image.new("RGB", (1200, 1400), "white")
     d = ImageDraw.Draw(pg)
     d.rectangle([30, 30, 1170, 1370], outline="black", width=4)  # the page frame is no board
@@ -975,7 +1072,7 @@ def main():
 
     blocks, pngs, classic, page_lines = {}, {}, Classic(), {}
     for n in bar(pages, "Reading pages (OCR)"):
-        blocks[n], how = page_blocks(a.pdf, doc, n, a.dpi, work, ocr, a.min_text_words)
+        blocks[n], how = page_blocks(a.pdf, doc, n, a.dpi, work, ocr, a.min_text_words, a.lang)
         for b in blocks[n]:
             if b["block_label"] == "algorithm":  # the OCR calls a block of moves an 'algorithm' (a code listing) now and then: book text
                 b["block_label"] = "text"
@@ -989,6 +1086,10 @@ def main():
             fill_sparse(blocks[n], lines)
             fill_moves(blocks[n], lines, lambda t: move_pairs(t, a.lang))
             add_orphans(blocks[n], lines, lambda t: has_moves(t, a.lang))
+            fix_evaluations(blocks[n], lines)
+            fix_cut_moves(blocks[n], lines, lambda t: move_pairs(t, a.lang))
+            fill_brackets(blocks[n], lines)
+            fill_replies(blocks[n], lines, lambda t: tokens(t, a.lang))
         blocks[n] = dedupe(column_order(blocks[n]))
 
     # moves: pages whose text starts at move 1 first, the others from a position of another page's game
@@ -1022,6 +1123,9 @@ def main():
                     boards[p].append(r[0].board_fen())
                     mains.add(r[0].board_fen())
                     boards[p] += [f for f in alt_readings((model, base), onwhite(im), flip=flip) if f not in boards[p]]  # the best crop may be a cell off
+                    # the second model on the same (squeezed) picture: it sees outlined pieces on hatched squares that the first one surely misses (Réti 1 p2)
+                    if base is not None and (r2 := _read_diagram(base, unstretch(onwhite(im)), flip=flip)) and not issues(r2[4]) and r2[0].board_fen() not in boards[p]:
+                        boards[p].append(r2[0].board_fen())
                     board_boxes[p] += [b["block_bbox"]] * (len(boards[p]) - len(board_boxes[p]))
         return boards[p]
     def near_of(p):

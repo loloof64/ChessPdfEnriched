@@ -16,6 +16,20 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 - The book now carries the game tree (`parent` and `game` on each legal move, `first_move` on diagrams), built from positions.
 - Diagrams: boards drawn stretched in width (up to 1.6) are read, also several on one page picture (Capablanca 1 p6); a drawing read as a few pieces is no longer kept as a diagram (Calcul de variantes 1 p1). On a wide picture, a board that fills little of it (a magnifier over a checkered ground) is no diagram.
 - Moves: the letter `l` read for `1` (`Tael`), a plan written with dashes (`g3-Fg2-Ff4`, no longer played), `e5!=`, a Black reply without number between two comments, and a `]` wrongly ignored when a `[` is lost (Sacrifice 4 p3, Position critique 9 p10, Zone sensible G4 p6, Zone sensible F5 p8).
+- Scanned pages: a move whose word is set a few pixels higher than its line is clickable again (Position critique 12 p6 and p7).
+- Diagrams: a board drawn a little stretched in width is cut on its printed frame before reading (Zone sensible F5 p8: three boards read with shifted columns).
+- Moves: a numbered move that ends a sentence and is an alternative to the move just played is kept (Position critique 12 p12, `21.Tf6.`).
+- Moves: a main-line move named again later (`21.Tf6/ Rh7`) no longer takes the game back to that move (Position critique 12 p13).
+- Moves: exercise solutions are read from their diagram (`1..Fb7` with two dots, `les coups 1.d5 ou 1.e3`, a first move also legal from the initial position, a sentence's unclosed parenthesis) (Position critique 12 p5).
+- Diagrams: a reading that differs from a position of the book's games only by piece colours takes that position (Capablanca 1 p7, a White rook read as Black).
+- A game pasted as a screen capture on a page of text is read: the page is treated as a scanned page (Capablanca 1 p6).
+- Scanned pages: a Black reply the main text recognition skips between two White moves is put back from the second one; `+-` is no longer read as a check (Capablanca 1 p4, `exd5 21.Cxd7+-`).
+- Zone sensible F5 and G4: garbled evaluations (`+7...`) and cut moves are taken from the second recognition; numbered lists of remarks are not moves; a lost closing bracket no longer keeps the main line inside a variation; exercise solutions in parentheses start from their diagram.
+- Lost square brackets and closing parentheses are put back from the second recognition (Maroczy 2 p7, Zone sensible F5 p7); a move whose number contradicts the side to move is read as another choice for the move just played (`16...Cd5 ou 16...Cb6`).
+- A second try numbered `1.` under an exercise diagram is played from that diagram (Position critique 9 p3); a bracket opening a block is recovered too (p4).
+- Diagrams: a label `A1)` no longer hides the alternative it opens, and the board's orientation and colours are taken from the game when the second model finds a known position (Réti 1).
+- Moves: the exercise mark `{#}`, read `(#}` by the text recognition, no longer opens a variation that swallows the following solutions; `.….` is read as `...` and a cut move is taken from the second recognition (Roi au centre p6).
+- Diagrams: when the second model is almost certain and differs only on the kind of one or two pieces, it is followed (Zone sensible F5 p1: the knight on e6 read as a pawn on three boards).
 
 ## [0.2.3] - 2026-12-09
 
