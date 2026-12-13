@@ -1,4 +1,5 @@
 # 13 déc. 2026 : ordre convenu avec Laurent
+**REPRENDRE ICI** : corrections commitées (7c095e4, sans tag ni push). Attendre la réorganisation du contenu par Laurent (dossier Finales notamment), puis, avec son accord : passe complète, commit, régénération, son retour. Ensuite les 8 « Comment réfléchir » de zéro, puis les livres restants par tranches de 10.
 Toutes les corrections notées d'abord ; ensuite seulement génération, check, retour de Laurent ; puis les livres restants (non vérifiés ensemble) par tranches de 10.
 - Fait : PC12 p6 « 16...Te8?! » et p7 « 20...Fd6 » de nouveau cliquables (`wordboxes.block_stream`, self-check OK).
 - Fait : F5 p8, 3 diagrammes justes (`framed` : découpe sur le cadre quand il est étiré de 1,1 à 1,6 ; repli sur l'image entière sinon). Vérifié sur 11 images témoins seulement : la passe complète reste à faire. L'essai « retirer les marges » est abandonné (cassait 7 diagrammes justes).
