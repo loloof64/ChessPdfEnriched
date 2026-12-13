@@ -1,5 +1,10 @@
 # 13 déc. 2026 : ordre convenu avec Laurent
-**REPRENDRE ICI** : corrections commitées (7c095e4, sans tag ni push). Attendre la réorganisation du contenu par Laurent (dossier Finales notamment), puis, avec son accord : passe complète, commit, régénération, son retour. Ensuite les 8 « Comment réfléchir » de zéro, puis les livres restants par tranches de 10.
+**REPRENDRE ICI** : corrections commitées (7c095e4, sans tag ni push). Réorganisation de Strategie/AttaqueRoi faite (13 déc., PDF préfixés 01_…, caches work/ renommés, regress.py adapté ; .chessbook livrés déplacés aux nouveaux noms et emplacements). Avec l'accord de Laurent : passe complète, commit, régénération, son retour. Ensuite les 8 « Comment réfléchir » de zéro, puis les livres restants par tranches de 10.
+Commité le 13 déc. au soir, PAS ENCORE contrôlé par une passe complète : moves.py (« ] » lu « 1 » ; « de/pour jouer X » = idée) ; make_chessbook_cli.py (diagramme pâle entre 2,0 et 2,5 accepté si plausible, non découpé). Validés par Laurent : Comment réfléchir 2 et 6.
+13 déc. soir : blocage aléatoire de l'OCR (1re page, boucle sans fin) supprimé par CUDA_LAUNCH_BLOCKING=1 (make_chessbook_cli.py, non commité ; 0/6 sans, 6/6 avec ; cause profonde inconnue). Les 8 « Comment réfléchir » sont générés, en attente du retour de Laurent.
+Corrigé (make_chessbook_cli.py `drop_stale_cache`) : le cache de comment_reflechir_2 et 6 venait d'un autre PDF (caches mis de côté en work/*.stale, à supprimer après vérification) ; Laurent doit regénérer 2 et 6.
+Passe du 13 déc. faite (work/frame/regress_reorg.txt) : nette amélioration. garde « image trop petite » dans autocrop.py (plantait botvinik_1, maroczy_1). Restent : relancer botvinik_1, maroczy_1, Championnat_monde_2024_1 (bloqué 2 fois, boucle probable) et _2 (erreur cuDNN) ; vérifier à l'œil les diagrammes modifiés ; pages en recul PC1 p6, PC5 p5, Tour matériel différencié p8, comment_reflechir_5 p6 (Cc4+ perdu). Laurent génère les 8 « Comment réfléchir » : ne pas occuper le GPU pendant ce temps.
+4 livres ajoutés le 13 déc. (jamais lus, à générer puis faire vérifier) : Strategie/AttaqueRoi/Methodes/Tome1/07_SeptiemeRangee, 08_FousCouleursOpposees, 09_Fianchetto, 10_TrioDameCavalierFou.
 Toutes les corrections notées d'abord ; ensuite seulement génération, check, retour de Laurent ; puis les livres restants (non vérifiés ensemble) par tranches de 10.
 - Fait : PC12 p6 « 16...Te8?! » et p7 « 20...Fd6 » de nouveau cliquables (`wordboxes.block_stream`, self-check OK).
 - Fait : F5 p8, 3 diagrammes justes (`framed` : découpe sur le cadre quand il est étiré de 1,1 à 1,6 ; repli sur l'image entière sinon). Vérifié sur 11 images témoins seulement : la passe complète reste à faire. L'essai « retirer les marges » est abandonné (cassait 7 diagrammes justes).
@@ -16,7 +21,7 @@ Toutes les corrections notées d'abord ; ensuite seulement génération, check, 
 - Fait : Réti 1 (366 coups, 0 illégal, 5 diagrammes changés vérifiés) et Roi au centre (392 coups, 0 illégal).
 - Fait : Capablanca 2 (742 coups, 0 illégal ; p3/p4/p5 : 5 diagrammes désormais lus, contrôlés à l'œil ; p6 « d6+ » réglé). Aucun code modifié pour ce livre.
 - Fait : F5 p1, cavalier e6 lu pion sur 3 diagrammes (`base_kinds` / BASE_SURE) ; les 12 diagrammes modifiés du livre contrôlés à l'œil, 667 coups, 0 illégal. La règle est nouvelle et vérifiée sur F5 seulement : regarder les diagrammes qu'elle change à la passe complète.
-- Reste : la passe complète, avec l'accord de Laurent. ATTENDRE : Laurent doit d'abord réorganiser le contenu (dossier Finales notamment).
+- Reste : la passe complète, avec l'accord de Laurent. Réorganisation faite le 13 déc.
 
 ---
 

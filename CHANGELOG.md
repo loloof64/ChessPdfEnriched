@@ -10,8 +10,13 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 ### Reader
 
 - Six buttons under the board (first move, previous, next, last move of the line, up and down one variation level) walk a game and its variations; with several choices a menu lists the printed moves. A book made before this version has them disabled: make it again.
+- "First move" returns to the starting position, before any move; "previous move" goes back to it too.
+- "Up one variation level" returns to the position where the variation was chosen (the move before it, or the start position when the choice is the first move).
+- Arrow keys do the same: left = previous move, right = next move, up = back up one variation level, down = enter the variation. With several possible moves the list opens: arrows to choose, Enter to play, Escape to close.
 
 ### Conversion
+
+- Fixed: the OCR could loop for ever on a first page (graphics card); a book whose PDF changed was still read from the old cache; a sliver of picture crashed the diagram search; a "]" read as "1" hid the rest of a game; "le plan de jouer Fd5" read as a move; a very pale diagram was dropped.
 
 - The book now carries the game tree (`parent` and `game` on each legal move, `first_move` on diagrams), built from positions.
 - Diagrams: boards drawn stretched in width (up to 1.6) are read, also several on one page picture (Capablanca 1 p6); a drawing read as a few pieces is no longer kept as a diagram (Calcul de variantes 1 p1). On a wide picture, a board that fills little of it (a magnifier over a checkered ground) is no diagram.

@@ -183,6 +183,7 @@ def tokens(text, lang="fr"):
     tok, _, p = _lang(lang)
     text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
     text = text.replace(".….", "...")  # '1.….Cf6': the classic OCR's writing of '1...Cf6'; same length
+    text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
     # the '(#)' / '{#}' mark of an exercise, its brackets often mixed up by the OCR ('(#}'): no parenthesis opens there; same length
     text = re.sub(r"[({]\s*#\s*[)}]", lambda m: " " * len(m[0]), text)
     # moves chained with dashes are a plan told in a sentence ('par g3-Fg2-Ff4'), not moves played
@@ -190,6 +191,7 @@ def tokens(text, lang="fr"):
     # a numbered list of remarks ('1. Cd4 possible pour les Noirs' / '2. Cc3 mal placé'): two items in a row, a move then a plain word
     item = rf"[{p}]?[a-h][1-8](?= [a-zà-ÿ]{{3,}})"
     plan += [s.span(g) for s in re.finditer(rf"(?<![0-9.])(1\. {item})[^0-9]{{0,80}}?\s(2\. {item})", text) for g in (1, 2)]
+    plan += [m.span(1) for m in re.finditer(rf"\b(?:de|pour) jouer (?:enfin )?([{p}]?x?[a-h][1-8])", text)]  # 'le plan de jouer Fd5': an idea, not a move
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -668,6 +670,8 @@ def selfcheck():
     r = replay("Jouez 1.g4!! Si 1..Fb7 2.Tg1 gagne.", anchors=["rnb1k2r/p2p2pp/1p2p3/q1p2p2/2PP4/P1P5/1B1QPPPP/R3KB1R"], own=1)
     assert [m["san"] for m in r if m["ok"]] == ["g4", "Bb7", "Rg1"], r  # the exercise diagram, not the initial position
     ok = lambda t: [m["san"] for m in replay(t) if m["ok"]]
+    assert ok("1.e4 Avec le plan de jouer d5 bientôt. e5 2.Cf3") == ["e4", "e5", "Nf3"]
+    assert [t[1] for t in tokens("[1.d4=110. Nf3") if t[0] == "close"] == ["]"]  # ']' read as a '1' before the move number
     assert ok("1.e4 1.….c5") == ["e4", "c5"]
     r = replay("1.e4 e5 2.Cf3 [2.Cc3 A1) 2...Cf6 3.d3] 2...Cc6")  # 'A1)' is a label, not a closing parenthesis
     assert all(m["ok"] for m in r), r

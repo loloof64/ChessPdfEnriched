@@ -68,6 +68,8 @@ def find_board(img: Image.Image, min_frac: float = .55):
 def _find_board(img: Image.Image, min_frac: float = .55):
     """(x0, y0, x1, y1, score) of the playing area in img pixels. Low score = no clear board found.
     A checkerboard looks alike at every scale: the best score can be a 6x6 sub-board; min_frac (smallest board / image side) rules that out."""
+    if min(img.size) < 16:  # a sliver (a printed rule taken for a figure) holds no board, and the search would find no window
+        return 0, 0, img.width, img.height, 0.0
     g0 = np.asarray(img.convert("L"), dtype=float)
     f = max(1, round(max(g0.shape) / 220))
     small = np.asarray(img.convert("L").resize((g0.shape[1] // f, g0.shape[0] // f), Image.BILINEAR), dtype=float)
@@ -95,6 +97,7 @@ def candidate_boxes(img: Image.Image):
 
 
 if __name__ == "__main__":
+    assert find_board(Image.new("L", (55, 5)))[4] == 0
     import glob
     for fn in sorted(glob.glob("work/am1/img-00[4-9].png")) + ["work/f60/b03.png", "work/f60/b13.png"]:
         im = Image.open(fn); w, h = im.size

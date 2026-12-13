@@ -9,6 +9,10 @@ Slow steps are cached in a work folder (default work/<pdf name>/), so a run can 
 file there to redo that step. An existing output file is replaced but its corrections.json (written by the reader) is kept.
 Not supported yet: figurine notation (see figurines.py / inline.py spikes in NEXT_SESSION.md).
 """
+import shutil
+import hashlib
+import os
+os.environ.setdefault("CUDA_LAUNCH_BLOCKING", "1")  # without it the OCR spins for ever on its first page, at random (RTX 3060, driver 580.196)
 import argparse
 import ctypes
 import difflib
@@ -265,6 +269,22 @@ def screenshot_page(blocks, size, lang):
     area = lambda b: (b["block_bbox"][2] - b["block_bbox"][0]) * (b["block_bbox"][3] - b["block_bbox"][1])
     return (any(b["block_label"] == "image" and area(b) > .3 * size[0] * size[1] for b in blocks)
             and not has_moves(" ".join(b["block_content"] for b in blocks), lang))
+
+
+def drop_stale_cache(work, pdf):
+    """The cache is named after the PDF only: drop it when the file behind that name has changed, or its pages come from another book.
+    A cache from before this check has no stamp: stale when the PDF is newer than what was read."""
+    stamp, digest = work / "pdf.sha1", hashlib.sha1(pdf.read_bytes()).hexdigest()
+    if stamp.exists():
+        stale = stamp.read_text() != digest
+    else:
+        stale = any(f.stat().st_mtime < pdf.stat().st_mtime for f in (work / "blocks").glob("p*.json"))
+    if stale:
+        print(f"{pdf.name} has changed: reading it again from scratch", file=sys.stderr)
+        for d in ("pages", "blocks", "diagrams", "embedded", "ppocr"):
+            shutil.rmtree(work / d, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    stamp.write_text(digest)
 
 
 def page_blocks(pdf, doc, n, dpi, work, ocr, min_words, lang):
@@ -570,7 +590,7 @@ def could_be_board(im):
     if not .8 <= im.width / im.height <= 1.25:
         return False
     box = find_board(im)
-    return box[4] >= MIN_BOARD_SCORE and not is_split(im, box[:4])
+    return box[4] >= MISSED_BOARD_SCORE and not is_split(im, box[:4])  # (a faint board must not be cut into 'several boards')
 
 
 def frame_fit(g, box):
@@ -761,10 +781,11 @@ def double_read(model, im, known=frozenset(), base=None, flip=None, min_score=MI
     im = unstretch(im)
     if wide and (box := find_board(im))[2] - box[0] < WIDE_FILL * min(im.size):
         return None
-    r = _read_diagram(model, im, known, flip, min_score)
+    r = _read_diagram(model, im, known, flip, min(min_score, MISSED_BOARD_SCORE))
     if not r:
         return r
-    if min_score < MIN_BOARD_SCORE and (issues(r[4]) or len(r[4].piece_map()) < 4):  # a candidate the OCR did not call a figure: a logo or a flowchart box reads as a few pieces
+    # a faint hatched board scores just under MIN_BOARD_SCORE (2.47 seen): taken, like a missed board, when the reading is plausible
+    if (min_score < MIN_BOARD_SCORE or find_board(im)[4] < MIN_BOARD_SCORE) and (issues(r[4]) or len(r[4].piece_map()) < 4):  # a logo or a flowchart box reads as a few pieces
         return None
     if is_logo_reading(find_board(im)[4], r[0], known):
         return None
@@ -1063,6 +1084,7 @@ def main():
         sys.exit(f"Diagram weights not found: {a.weights}\nDownload them with: .venv/bin/python fetch_weights.py   (see \"Diagram weights\" in the README)")
     out = a.output or Path(a.pdf.stem + ".chessbook")
     work = a.work or HERE / "work" / a.pdf.stem
+    drop_stale_cache(work, a.pdf)
     (work / "diagrams").mkdir(parents=True, exist_ok=True)
     autocrop.CACHE_DIR = work / "autocrop"
     doc = pdfium.PdfDocument(str(a.pdf))
