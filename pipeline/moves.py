@@ -343,7 +343,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             continue
         if kind == "num" and idx + 1 < len(toks) and toks[idx + 1][0] == "move":
             ply = 2 * int(val.rstrip(".")) - (not val.endswith("..."))
-            same = next((m for m in reversed(moves) if m["ok"] and m["depth"] == len(stack) and m["ply"] == ply and m["raw"].rstrip("!?") == toks[idx + 1][1].rstrip("!?")), None)
+            same = next((m for m in reversed(moves) if m["ok"] and m["depth"] == len(stack) and m["ply"] == ply and m["raw"].rstrip("!?+#") == toks[idx + 1][1].rstrip("!?+#")), None)
             if same and ply < 2 * board.fullmove_number - (board.turn == chess.WHITE) - 1 and (back := _recall(toks, idx + 1, board, moves, table)):
                 board, before_last, dead, skip_move = back, None, False, idx + 1  # a move of this line named again: not replayed, no return to a diagram
                 moves.append({**same, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})  # (still clickable)
@@ -365,7 +365,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             mismatch = dead or (board.fullmove_number, board.turn == chess.BLACK) != (n, black) or not _legal(board, toks[idx + 1][1], table)
             # a move the book omits explains a mismatch of one ply (recovered when the move is read): no other start position is needed
             alt_of_last = (before_last is not None and not dead and (before_last.fullmove_number, before_last.turn == chess.BLACK) == (n, black)
-                           and _legal(before_last, toks[idx + 1][1], table) and not (moves and moves[-1]["raw"].rstrip("!?") == toks[idx + 1][1].rstrip("!?")))  # 'Si 3.Rh6': an alternative to the move just played
+                           and _legal(before_last, toks[idx + 1][1], table) and not (moves and moves[-1]["raw"].rstrip("!?+#") == toks[idx + 1][1].rstrip("!?+#")))  # 'Si 3.Rh6': an alternative to the move just played
             # (an alternative to the last move is only the better reading when the line goes on from there: a new exercise often starts with a
             # move that was also legal before the last one ('1.Da3#' then, in the next exercise, '1.Fd5+'); a diagram that replays far more wins)
             first_move = initial and not moves  # 'the move 1.g4!!' under an exercise diagram: legal from the initial position too, a diagram that goes further wins
@@ -437,7 +437,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             while len(stack) > 1 and len(stack) - 1 in implicit:  # the bracket ends the unbracketed alternatives still open inside it
                 stack.pop()
             board, before_last, dead = stack.pop()
-        elif kind == "cite" and toks[idx - 1][0] == "num" and before_last is not None and moves and moves[-1]["raw"].rstrip("!?") != val.rstrip("!?"):
+        elif kind == "cite" and toks[idx - 1][0] == "num" and before_last is not None and moves and moves[-1]["raw"].rstrip("!?+#") != val.rstrip("!?+#"):
             # only taken as an alternative to the move just played, and the line stays where it is: a mention of anything else must not move the game
             n, black = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
             if (before_last.fullmove_number, before_last.turn == chess.BLACK) == (n, black) and _legal(before_last, val, table):
@@ -546,14 +546,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             if mv is None and not dead and before_last is not None and idx > 0 and toks[idx - 1][0] == "num":
                 n_, blk_ = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
                 if ((before_last.fullmove_number, before_last.turn == chess.BLACK) == (n_, blk_) and _legal(before_last, val, table)
-                        and not (moves and moves[-1]["raw"].rstrip("!?") == val.rstrip("!?"))):  # (the same move again is a mention)
+                        and not (moves and moves[-1]["raw"].rstrip("!?+#") == val.rstrip("!?+#"))):  # (the same move again is a mention)
                     if not stack or len(stack) - 1 not in implicit:  # an unbracketed alternative to the move just played ('Si 3.Rh6'): a variation
                         stack.append((board, before_last, dead))  # that the line may leave again for the line it came from
                         implicit.add(len(stack) - 1)
                     board = before_last.copy()
                     mv = board.parse_san(to_san(val, table))
             if (mv is None and not dead and before_last is not None and idx > 0 and toks[idx - 1][0] == "move" and run_ok.get(idx)
-                    and plausible_lone(val, pieces) and _legal(before_last, val, table) and moves and moves[-1]["raw"].rstrip("!?") != val.rstrip("!?")):
+                    and plausible_lone(val, pieces) and _legal(before_last, val, table) and moves and moves[-1]["raw"].rstrip("!?+#") != val.rstrip("!?+#")):
                 # a bare piece move right after a move, illegal for the side to move but legal where the last move was played: the book gives an
                 # alternative to that move without brackets or number ('4.Rd6 Re6 (plus visuel ... d3 5.Re5': 4.Re6 is meant): believed when the text
                 # goes on legally from there (an illegal move that is legal for the other side is often just an OCR or book typo)
@@ -599,11 +599,11 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 # the same numbered move already played on the page, cited again, when nothing else explains it ('La manoeuvre 26...b4 est à retenir'): replayed where it was played
                 n_, blk_ = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
                 same = next((m for m in reversed(moves) if m["ok"] and m.get("before") and m["ply"] == 2 * n_ - (not blk_)
-                             and m["raw"].rstrip("!?") == val.rstrip("!?")), None)
+                             and m["raw"].rstrip("!?+#") == val.rstrip("!?+#")), None)
                 if same:
                     board = chess.Board(same["before"])
                     mv = board.parse_san(same["san"])
-            if mv is None and any(m["ok"] and m["depth"] == len(stack) and m["raw"].rstrip("!?") == val.rstrip("!?") for m in moves[-6:]):
+            if mv is None and any(m["ok"] and m["depth"] == len(stack) and m["raw"].rstrip("!?+#") == val.rstrip("!?+#") for m in moves[-6:]):
                 continue  # the book mentions again a move it has just given ('3.Rf4 serait une erreur ... 3.Rf4??'): not an illegal move
             if mv is None:
                 # an illegal move that carries its own number, or a piece move / capture inside a numbered sequence, is an error (red,
@@ -613,7 +613,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     moves.append({"raw": val, "san": None, "fen": None, "ok": False, "depth": len(stack), "span": [start, end]})
                     dead = True
                 continue
-            if (board.turn == chess.BLACK and re.fullmatch(r"[a-h][1-8]", val.rstrip("!?")) and idx > 0 and toks[idx - 1][0] == "move" and idx + 3 < len(toks) and toks[idx + 1][0] == "prose"
+            if (board.turn == chess.BLACK and re.fullmatch(r"[a-h][1-8]", val.rstrip("!?+#")) and idx > 0 and toks[idx - 1][0] == "move" and idx + 3 < len(toks) and toks[idx + 1][0] == "prose"
                     and toks[idx + 1][3] - toks[idx + 1][2] >= 12 and toks[idx + 2][0] == "num" and toks[idx + 2][1].endswith("...") and int(toks[idx + 2][1].rstrip(".")) == board.fullmove_number
                     and toks[idx + 3][0] == "move" and _legal(board, toks[idx + 3][1], table)):
                 continue  # '14.Df3 f5 est difficile à réaliser. 14...c5': Black's move comes with its own number right after, so this bare one is a mention

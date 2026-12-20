@@ -35,6 +35,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 - Diagrams: a label `A1)` no longer hides the alternative it opens, and the board's orientation and colours are taken from the game when the second model finds a known position (Réti 1).
 - Moves: the exercise mark `{#}`, read `(#}` by the text recognition, no longer opens a variation that swallows the following solutions; `.….` is read as `...` and a cut move is taken from the second recognition (Roi au centre p6).
 - Diagrams: when the second model is almost certain and differs only on the kind of one or two pieces, it is followed (Zone sensible F5 p1: the knight on e6 read as a pawn on three boards).
+- Diagrams: the second model's kind is not followed when it would give a board more pieces of one kind than the starting set (a b7 pawn read as a third bishop, Position critique 5 p5, Top 12 féminin 2025); moves: a move named again is the same whether or not its check sign is printed (`7.Rxg4+-`, Tour contre matériel différencié p8).
 
 ## [0.2.3] - 2026-12-09
 

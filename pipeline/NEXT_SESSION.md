@@ -1,5 +1,20 @@
+# 15 déc. 2026 (fin) : passe terminée, 2 correctifs NON commités, nouvelle passe complète à faire la prochaine fois
+**REPRENDRE ICI** : la passe full15 (94 livres, 0 plantage, `work/frame/regress_full15.txt`, sortie `out_full15`) est finie. 3 pages en recul examinées : PC5 p5 (pion b7 lu fou : `base_kinds` refuse maintenant un type dépassant le jeu de départ, `make_chessbook_cli.py`, test dans --check) ; Tour matériel différencié p8 (« 7.Rxg4+- » plus reconnu comme coup déjà joué : comparaisons `raw.rstrip("!?+#")` dans `moves.py`) ; Tour matériel p6 : fausse réparation « Rb1 » disparue, pas une vraie régression.
+Corrigés et vérifiés sur ces pages seulement. Convenu avec Laurent : **relancer une passe complète la prochaine fois** (lui demander ; ~2 h, `work/frame/regress.py work/frame/out_full16 work/fenify-ft.pt`, CUDA_LAUNCH_BLOCKING=1, rien d'autre sur le GPU), comparer à full15, vérifier à l'œil les diagrammes changés, puis commit sans tag (ce fichier, make_chessbook_cli.py, moves.py), régénération (demander), puis les 4 nouveaux livres 07-10.
+
+---
+
+# 15 déc. 2026 : passe complète INTERROMPUE à Laurent's demande (59 livres faits)
+**REPRENDRE ICI** : passe `regress.py` arrêtée volontairement au livre 60/94 (calcul_variantes_3, fichier partiel supprimé). 59 livres faits, 0 plantage, ~226 min (Championnat_monde_2024_1 et _2 : ~20 min chacun). Sortie : `work/frame/out_full15`, résultats `work/frame/regress_full15.txt` (pas encore analysés/comparés).
+Reprise (seulement les livres restants, 38 noms dans `work/frame/resume_full15.txt`, séquentiel, rien d'autre sur le GPU) :
+`cd pipeline && CUDA_LAUNCH_BLOCKING=1 .venv/bin/python work/frame/regress.py work/frame/out_full15 work/fenify-ft.pt $(cat work/frame/resume_full15.txt) >> work/frame/regress_full15.txt` (stdout seulement redirigé : la progression [i/n] reste à l'écran).
+Ensuite : lire regress_full15.txt, vérifier à l'œil les diagrammes/pages changés, commit sans tag, régénération (demander d'abord), puis les 4 nouveaux livres 07-10.
+
+---
+
 # 13 déc. 2026 : ordre convenu avec Laurent
 **REPRENDRE ICI** : corrections commitées (7c095e4, sans tag ni push). Réorganisation de Strategie/AttaqueRoi faite (13 déc., PDF préfixés 01_…, caches work/ renommés, regress.py adapté ; .chessbook livrés déplacés aux nouveaux noms et emplacements). Avec l'accord de Laurent : passe complète, commit, régénération, son retour. Ensuite les 8 « Comment réfléchir » de zéro, puis les livres restants par tranches de 10.
+Fin de session 13 déc. : les 8 « Comment réfléchir » sont TOUS validés par Laurent. Prochaine session : passe complète (lui demander avant de lancer), puis les 4 nouveaux livres 07-10 et le reste.
 13 déc. fin de soirée : pages de résumé (« Dans la partie : » ≥ 2) sans coups, livre 8 validé avec ce correctif. Reste : passe complète (avec accord de Laurent), livre 7 à vérifier.
 Commité le 13 déc. au soir, PAS ENCORE contrôlé par une passe complète : moves.py (« ] » lu « 1 » ; « de/pour jouer X » = idée) ; make_chessbook_cli.py (diagramme pâle entre 2,0 et 2,5 accepté si plausible, non découpé). Validés par Laurent : Comment réfléchir 2 et 6.
 13 déc. soir : blocage aléatoire de l'OCR (1re page, boucle sans fin) supprimé par CUDA_LAUNCH_BLOCKING=1 (make_chessbook_cli.py, non commité ; 0/6 sans, 6/6 avec ; cause profonde inconnue). Les 8 « Comment réfléchir » sont générés, en attente du retour de Laurent.

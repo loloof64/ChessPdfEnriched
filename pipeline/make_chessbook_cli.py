@@ -497,6 +497,9 @@ def base_kinds(r, other, known=frozenset()):
         new.set_piece_at(63 - s if flipped else s, board.piece_at(s))
     if oriented.board_fen() in known and new.board_fen() not in known:
         return r
+    # a kind the board would then hold more than the starting set of (Position critique 5 p5: the b7 pawn read a third black bishop at 0.999)
+    if any(len(new.pieces(board.piece_at(s).piece_type, board.color_at(s))) > (2 if board.piece_at(s).piece_type != chess.PAWN else 8) for s in diff):
+        return r
     return new, conf, flipped, sure, new_raw, box
 
 
@@ -969,6 +972,10 @@ def selfcheck():
     read = (pawn, .99, False, True, pawn, (0, 0, 1, 1))
     assert base_kinds(read, (knight, 1.0, None))[0].board_fen() == knight.board_fen()
     assert base_kinds(read, (knight, .99, None)) is read and base_kinds(read, (knight, 1.0, None), {pawn.board_fen()}) is read
+    bishops = chess.Board("4k3/8/1b6/8/8/8/8/4K3 w - - 0 1"); pb = chess.Board("4k3/1p6/8/8/8/8/8/4K3 w - - 0 1")
+    three = chess.Board("4k3/1p4bb/8/8/8/8/8/4K3 w - - 0 1"); three_b = chess.Board("4k3/1b4bb/8/8/8/8/8/4K3 w - - 0 1")
+    r3 = (three, .99, False, True, three, (0, 0, 1, 1))
+    assert base_kinds(r3, (three_b, 1.0, None)) is r3
     big = {"block_label": "image", "block_content": "", "block_bbox": [0, 0, 80, 60]}
     line = lambda t: {"block_label": "text", "block_content": t, "block_bbox": [0, 0, 1, 1]}
     assert screenshot_page([line("La conquête de l'espace"), big], (100, 100), "fr") and not screenshot_page([line("35.Re2 Rg8"), big], (100, 100), "fr")
