@@ -332,7 +332,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
         ahead, depth, last = toks[idx:idx + 80], 0, None
         for k, (kind, val, *_) in enumerate(ahead):  # the main line's numbers jump far ahead ('19...Dxg5' then '28.De2'): another exercise starts there
             depth += (kind == "open") - (kind == "close" and depth > 0)
-            if kind == "num" and depth == 0:
+            if kind == "num" and depth == 0 and int(val.rstrip(".")) < 150:  # a longer number is OCR noise ('36027...': move number glued to a page number)
                 n = int(val.rstrip("."))
                 if last is not None and n > last + 3:
                     ahead = ahead[:k]
