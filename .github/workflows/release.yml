@@ -97,7 +97,10 @@ jobs:
           - **ChessPdfEnriched-pipeline-${GITHUB_REF_NAME}.zip**: Python pipeline that turns a PDF into a \`.chessbook\` (see the README: \`setup_venv.sh\`, then \`fetch_weights.py\`).
 
           N
-            awk -v t="## [${GITHUB_REF_NAME}]" 'index($0,t)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md
+            section=$(awk -v t="## [${GITHUB_REF_NAME}]" 'index($0,t)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
+            short=$(printf '%s\n' "$section" | awk '/^### /{f=($0=="### Highlights")} f')
+            printf '%s\n' "${short:-$section}"
+            printf '\nAll changes: [CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
           } > notes.md
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:

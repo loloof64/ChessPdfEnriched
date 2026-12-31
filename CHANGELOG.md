@@ -3,9 +3,18 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the tag (`X.Y.Z`) and `pubspec.yaml`.
 
 To release: move the items of `Unreleased` under a new `## [X.Y.Z] - date` heading, bump `version:` in `pubspec.yaml`,
-commit, then push the tag `X.Y.Z`. The release workflow publishes that section as the release notes and fails if it is missing.
+commit, then push the tag `X.Y.Z`. The release workflow publishes that section's `### Highlights` (the whole section without one) as the release notes and fails if the section is missing.
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-31
+
+### Highlights
+
+- **Walk through games:** buttons and arrow keys move through a game and its variations.
+- **Better move reading:** variations, exercise solutions, games printed with clock times, many OCR errors.
+- **Better diagrams:** stretched or misplaced boards, pale diagrams, missed pieces and wrong colours.
+- **Make your books again** to get the navigation buttons and these fixes.
 
 ### Reader
 
@@ -16,6 +25,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 
 ### Conversion
 
+- Moves: a threat told in prose (`sinon Dd5+`), a lone numbered remark in the middle of a game and a jump in the numbering no longer disturb the reading; a letter dropped from a move is taken from the second recognition.
 - Moves: games printed with the time spent after each move are read; those numbers, often glued to the moves by the OCR, hid many of them (Top 12 féminin 2025).
 - Fixed: the OCR could loop for ever on a first page (graphics card); a book whose PDF changed was still read from the old cache; a sliver of picture crashed the diagram search; a "]" read as "1" hid the rest of a game; "le plan de jouer Fd5" read as a move; a very pale diagram was dropped; the moves cited on a recap page were played from the games that follow.
 
