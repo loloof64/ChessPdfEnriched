@@ -16,6 +16,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section a
 
 ### Conversion
 
+- Moves: games printed with the time spent after each move are read; those numbers, often glued to the moves by the OCR, hid many of them (Top 12 féminin 2025).
 - Fixed: the OCR could loop for ever on a first page (graphics card); a book whose PDF changed was still read from the old cache; a sliver of picture crashed the diagram search; a "]" read as "1" hid the rest of a game; "le plan de jouer Fd5" read as a move; a very pale diagram was dropped; the moves cited on a recap page were played from the games that follow.
 
 - The book now carries the game tree (`parent` and `game` on each legal move, `first_move` on diagrams), built from positions.
