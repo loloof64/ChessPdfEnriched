@@ -1,3 +1,7 @@
+# 31 déc. 2026 (nuit) : bibliothèque régénérée (119 livres)
+- Les 2 échecs (Championnat du monde 2024, 1 et 2) : PaddleOCR gardait la mémoire GPU ; libérée par `Ocr.release()` (2 min par livre). Les 2 livres sont régénérés.
+- Vérifications remises à plus tard par Laurent : Top 12 p2 d4 (dame b6), AnalyseParties Set1 3/7/8/9, Matériel différencié, livres 07-10.
+
 # 31 déc. 2026 (fin) : temps de réflexion imprimés après les coups (Top 12 féminin 2025)
 - `moves._blank_clock` efface ces temps (souvent collés au coup par l'OCR). Test sur le livre : 345 coups, 0 illégal (252 / 8 avant). Pas de passe complète depuis (dans out_full17, seules des pages de Top 12 sont concernées).
 - Diagrammes restant faux au test : p2 d4 (dame b6 absente, déjà sans ce changement ; le livre livré l'a), p8 d4 (fou au lieu du pion b7).

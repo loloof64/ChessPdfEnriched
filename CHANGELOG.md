@@ -7,6 +7,10 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 
 ## [Unreleased]
 
+### Conversion
+
+- Fixed: the OCR kept the graphics card memory while the diagrams were read, so that some books ran past any time limit.
+
 ## [0.3.0] - 2026-12-31
 
 ### Highlights

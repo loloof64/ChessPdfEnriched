@@ -17,6 +17,7 @@ import argparse
 import ctypes
 import difflib
 import html
+import gc
 import json
 import re
 import subprocess
@@ -207,6 +208,14 @@ class Ocr:
             from paddleocr import PaddleOCRVL
             Ocr.pipe = PaddleOCRVL()
         return [r for res in Ocr.pipe.predict(str(png)) for r in res.json["res"]["parsing_res_list"]]
+
+    def release(self):
+        """Gives the graphics card back once the text is read: the OCR keeps almost all of it, and the diagram readers then crawl."""
+        if Ocr.pipe is not None:
+            Ocr.pipe = None
+            gc.collect()
+            import paddle
+            paddle.device.cuda.empty_cache()
 
     def read_page(self, png):
         """Blocks of a scanned page; text blocks the OCR left EMPTY are re-read from a crop. The OCR then often already put
@@ -1171,6 +1180,7 @@ def main():
             best = max(above, key=lambda bx: bx[3])
             return {i for i, bx in enumerate(board_boxes[p]) if iou(bx, best) > .9}
         return near
+    ocr.release()
     pb = bar([n for n in pages if has_moves(texts[n], a.lang) and (not replays[n] or not all(m["ok"] for m in replays[n]))], "Moves from diagrams")
     for n in pb:
         if has_moves(texts[n], a.lang) and (not replays[n] or not all(m["ok"] for m in replays[n])):
