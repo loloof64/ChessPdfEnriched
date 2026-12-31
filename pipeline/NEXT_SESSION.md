@@ -2,7 +2,7 @@
 - `moves._blank_clock` efface ces temps (souvent collés au coup par l'OCR). Test sur le livre : 345 coups, 0 illégal (252 / 8 avant). Pas de passe complète depuis (dans out_full17, seules des pages de Top 12 sont concernées).
 - Diagrammes restant faux au test : p2 d4 (dame b6 absente, déjà sans ce changement ; le livre livré l'a), p8 d4 (fou au lieu du pion b7).
 - Le livre livré a des erreurs que la régénération corrige : p2 d6 (dame au lieu du cavalier d1), p8 d4 (pion h7 en trop, pion au lieu de la tour e3).
-- Ensuite : release mineure (message GitHub court, renvoi au CHANGELOG) ; Laurent pose le tag.
+- Release 0.3.0 publiée. Ensuite : demander la permission puis régénérer les livres livrés (~4-5 h) ; revérifier après coup Top 12 p2 d4 (dame b6) et p8 d4 (pion b7), puis les livres 07-10.
 
 # À FAIRE à la prochaine conversation (31 déc. 2026, fin de session)
 
