@@ -177,10 +177,35 @@ def _skipped_move(board, san, toks, idx, number, table, look=12, need=5):
     return (best[0][0], best[0][1]) if top >= need and len({after for *_, after in best}) == 1 else None
 
 
+def _blank_clock(text, p):
+    """Games printed with the time spent after each move ('26...g6 349 27.Ce4 360'): blank those numbers (same length), often glued to the
+    move by the OCR ('g6349', 'Th422', '46e6', 'd48Cf6') or to the next move number ('36027...'). Other pages are returned unchanged."""
+    move = rf"(?:0-0(?:-0)?|[{p}]?[a-h]?[1-8]?x?[a-h][1-8])[+#!?]*"
+    if len(re.findall(rf"\d\.(?:\.\.)?\s?{move}\s\d{{1,4}}(?=\s)", text)) < 4:
+        return text
+    last = 0
+
+    def blank(m):
+        nonlocal last
+        if m["n"]:  # a move number
+            last = int(m["n"])
+            return m[0]
+        digits = m["t"]
+        keep = ""
+        if m.string[m.end():m.end() + 1] == ".":  # '36027...': the move number is the current one or the next
+            keep = next((str(n) for n in (last, last + 1) if digits.endswith(str(n))), digits)
+            last = int(keep) if keep != digits else last
+        return " " * (len(digits) - len(keep)) + keep
+
+    glued = rf"(?<=[a-h][1-8])|(?<=[a-h][1-8][+#])|(?<=0-0)|(?<![\w.+#=/-])"
+    return re.sub(rf"(?<![\w-])(?P<n>\d{{1,2}})(?=\.(?:\.\.)?\s?[{p}a-h0])|(?:{glued})(?P<t>\d+)(?:(?![\w-])|(?=[{p}]x?[a-h]|[a-h][1-8x]|0-0))", blank, text)
+
+
 def tokens(text, lang="fr"):
     """[(kind, value, start, end)] in order; prose between tokens is recorded as ('prose', '')."""
     out, pos, parens = [], 0, 0
     tok, _, p = _lang(lang)
+    text = _blank_clock(text, p)
     text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
     text = text.replace(".….", "...")  # '1.….Cf6': the classic OCR's writing of '1...Cf6'; same length
     text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
@@ -827,6 +852,12 @@ def selfcheck():
     assert "Dd5" not in [m["raw"] for m in replay(t)]
     t = "1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 4.Fa4 Cf6 5.0-0 Fe7 6.Te1 b5 7.Fb3 d6 8.c3 0-0 9.h3 Ca5 10.Fc2 c5 11.d4 Dc7 12.Cbd2 Cc6 13.Cf1 1. Cg5 qui vise h7. 13...Te8"  # '1. Cg5 qui': a remark in mid-game
     assert not any(m["raw"] == "Cg5" for m in replay(t))
+    t = ("1.e4 36 d5 33 2.exd5 20 Dxd5 9 3.Cc3 15 Da5 22 4.d4 56 Cf6 43 5.Cf3 20 g6349 6.Fc4 36027...Fg7 154 7.0-0 0-0 8 "
+         "8.h3 5 Te822 9.a3 a6 4")  # clock times after the moves, glued or not
+    r = replay(t)
+    assert all(m["ok"] for m in r) and [m["san"] for m in r][9:] == "g6 Bc4 Bg7 O-O O-O h3 Re8 a3 a6".split(), r
+    t = "1.d48Cf6 532.c45g6363.Cc3 7Fg7 5 4.e4 10d6 8 5.Cf3 80-0 616.Fe2 46e5 5 7.h3 9 a6 3 8.a3 7 b6 2 9.b3 8 h6 4 10.g3 6 11.a4"  # times glued before the next move too
+    assert [m["san"] for m in replay(t)][:19] == "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 h3 a6 a3 b6 b3 h6 g3 a4".split()[:19], replay(t)
     print("moves.py self-check ok")
 
 
