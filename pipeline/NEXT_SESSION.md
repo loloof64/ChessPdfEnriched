@@ -1,3 +1,11 @@
+# À FAIRE à la prochaine conversation (31 déc. 2026, fin de session)
+
+1. Laurent corrige à la main, dans le lecteur, le livre « Top 12 féminin 2025 » (dame noire b6 : pages 2 d4, 7 d1, 8 d3) et m'envoie un rapport. Il l'a fait sur le livre actuel de la bibliothèque (`corrections.json` est conservé à la régénération).
+2. Je regarde son rapport (aussi les coups de la page 7, qui partent de la lecture fausse) et j'apporte les corrections de code éventuelles.
+3. Ensuite, demander la permission puis régénérer TOUS les livres livrés (~4-5 h) avec le code commité (874f2f8), et refaire contrôler les livres 07-10 par Laurent, puis les autres livres par lots de 10.
+4. Décidé par Laurent : PAS de réentraînement du modèle sans bénéfice réel mesuré.
+5. Vocabulaire : dire « test sur un livre » pour un essai dans un dossier temporaire, et « génération » seulement pour les livres livrés.
+
 # 31 déc. 2026 (nuit) : passe complète faite sur les corrections des livres 07-10
 
 Passe `out_full17` (98 livres, 117 min). Les 6 erreurs des livres 07-10 sont corrigées, et la plupart des autres livres s'améliorent (beaucoup de pages passent à 0 coup illégal). Une régression trouvée et corrigée : « Top 12 féminin 2025 » p8 et p10, causée par la coupure sur les sauts de numéros (un numéro collé à un numéro de page, « 36027... »). Les numéros de 150 et plus sont maintenant ignorés. Reste connu, dans « Top 12 féminin 2025 » : la même position (dame noire sur b6, case hachurée) est lue SANS la dame par le modèle aux pages 7 (d1), 8 (d3) et 2 (d4). Cause : le modèle fine-tuné rate cette dame ; la partie de la page 7 part de cette lecture fausse, donc la position sans dame entre dans `known` et les autres diagrammes s'y accrochent. Une règle « une dame manquante par rapport à une position de partie » a été essayée puis retirée : elle ne sert à rien tant que la position fausse est déjà dans `known`. Pistes : réentraîner avec des dames sur cases hachurées, ou correction manuelle. Total illégaux : 30 (full16) -> 41 avant correction, les 11 de plus viennent de ce livre p8/p10 surtout. À refaire : régénérer les livres livrés (~4-5 h, demander d'abord), refaire contrôler 07-10.
