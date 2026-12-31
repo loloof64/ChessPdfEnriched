@@ -1,3 +1,8 @@
+# 31 déc. 2026 : passe complète full16 faite et commitée (ececde7) ; 4 nouveaux livres générés
+**REPRENDRE ICI** : les livres 07 à 10 (Strategie/AttaqueRoi/Methodes/Tome1) sont générés dans ~/Documents/Echecs/chessbooks/... (07 : 329 coups/1 illégal ; 08 : 212/1 ; 09 : 338/2 ; 10 : 517/6), PAS encore vérifiés. Laurent les regarde (livre 7 d'abord) et signale coups rouges / manquants / diagrammes faux, dans une nouvelle discussion. Ensuite : régénération complète des 112 livres (demander d'abord, ~4-5 h), puis les livres restants par tranches de 10. Passe full16 : 94 livres, 0 plantage final (Championnat_monde_2024_2 relancé seul, plantage mémoire GPU passager), 76 illégaux.
+
+---
+
 # 15 déc. 2026 (fin) : passe terminée, 2 correctifs NON commités, nouvelle passe complète à faire la prochaine fois
 **REPRENDRE ICI** : la passe full15 (94 livres, 0 plantage, `work/frame/regress_full15.txt`, sortie `out_full15`) est finie. 3 pages en recul examinées : PC5 p5 (pion b7 lu fou : `base_kinds` refuse maintenant un type dépassant le jeu de départ, `make_chessbook_cli.py`, test dans --check) ; Tour matériel différencié p8 (« 7.Rxg4+- » plus reconnu comme coup déjà joué : comparaisons `raw.rstrip("!?+#")` dans `moves.py`) ; Tour matériel p6 : fausse réparation « Rb1 » disparue, pas une vraie régression.
 Corrigés et vérifiés sur ces pages seulement. Convenu avec Laurent : **relancer une passe complète la prochaine fois** (lui demander ; ~2 h, `work/frame/regress.py work/frame/out_full16 work/fenify-ft.pt`, CUDA_LAUNCH_BLOCKING=1, rien d'autre sur le GPU), comparer à full15, vérifier à l'œil les diagrammes changés, puis commit sans tag (ce fichier, make_chessbook_cli.py, moves.py), régénération (demander), puis les 4 nouveaux livres 07-10.
