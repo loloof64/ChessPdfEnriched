@@ -1,3 +1,12 @@
+# 31 déc. 2026 (soir) : 6 erreurs des livres 07-10 corrigées dans le code, NON contrôlées par une passe complète
+**REPRENDRE ICI** : retours de Laurent sur 07-10 (07 p5 dame noire g8 absente du diagramme ; 08 p10 « 2 dames » ; 09 p4 et p5 un coup illégal ; 10 p5 et p9) : tous corrigés à la racine, les 4 livres régénérés dans un dossier de travail (scratchpad, temporaire) : 0 illégal (330/216/339/540 coups). Les .chessbook livrés ne sont PAS mis à jour.
+- `moves.py` : « sinon Dd5+ » = menace, pas un coup ; `future()` s'arrête à un saut de numérotation (>3 coups en avant : autre exercice, sinon une lecture décalée d'un autre diagramme gagnait) ; « 1. Cg5 qui… » isolé en milieu de partie = remarque ; réponse noire en début de phrase : les coups cités dans le commentaire ne comptent plus avant le prochain numéro.
+- `wordboxes.fill_letters` (appelé après `fill_replies`) : le 2e OCR lit le coup avec UNE lettre de plus (« Td1 » -> « Tdg1 », « Cf5 » -> « Cfh5 ») : repris.
+- Autotests (moves, wordboxes, make_chessbook_cli --check) OK.
+- À FAIRE (demander à Laurent d'abord) : passe complète `work/frame/regress.py work/frame/out_full17 work/fenify-ft.pt` (~2 h, CUDA_LAUNCH_BLOCKING=1, stdout seul redirigé), la comparer à full16 (surtout pages en recul), puis régénérer les livres livrés (~4-5 h, demander) et faire revérifier 07-10 par Laurent. Ensuite les livres restants par tranches de 10.
+
+---
+
 # 31 déc. 2026 : passe complète full16 faite et commitée (ececde7) ; 4 nouveaux livres générés
 **REPRENDRE ICI** : les livres 07 à 10 (Strategie/AttaqueRoi/Methodes/Tome1) sont générés dans ~/Documents/Echecs/chessbooks/... (07 : 329 coups/1 illégal ; 08 : 212/1 ; 09 : 338/2 ; 10 : 517/6), PAS encore vérifiés. Laurent les regarde (livre 7 d'abord) et signale coups rouges / manquants / diagrammes faux, dans une nouvelle discussion. Ensuite : régénération complète des 112 livres (demander d'abord, ~4-5 h), puis les livres restants par tranches de 10. Passe full16 : 94 livres, 0 plantage final (Championnat_monde_2024_2 relancé seul, plantage mémoire GPU passager), 76 illégaux.
 

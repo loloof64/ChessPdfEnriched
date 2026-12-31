@@ -159,6 +159,37 @@ def fill_replies(blocks, lines, tokens):
     return blocks
 
 
+def fill_letters(blocks, lines, tokens):
+    """A letter the main OCR dropped from a move ('Td1' for 'Tdg1', 'Cf5' for 'Cfh5'): the classic OCR reads the same moves in the block's box, and where one of
+    its moves is the main one plus ONE inserted character, it is taken (the annotations '!?+#' stay the main OCR's). Only for moves facing each other when the two
+    readings are aligned (difflib), so a different number of moves or other differences change nothing."""
+    bare = lambda v: v.rstrip("!?+#")
+    for b in blocks:
+        if b["block_label"] != "text":
+            continue
+        mine = [t for t in tokens(b["block_content"]) if t[0] == "move"]
+        seen = [t for t in tokens(block_stream(lines, b["block_bbox"])[0]) if t[0] == "move"]
+        edits = []
+        regions = [(0, len(mine), 0, len(seen))] if len(mine) == len(seen) else []  # (same moves in both: face to face)
+        # (otherwise difflib: an 'equal' move elsewhere makes it split a difference into a delete and an insert, merged below)
+        for op, i1, i2, j1, j2 in ([] if regions else difflib.SequenceMatcher(None, [bare(t[1]) for t in mine], [bare(t[1]) for t in seen], autojunk=False).get_opcodes()):
+            if op == "equal":
+                continue
+            if regions and regions[-1][1] == i1 and regions[-1][3] == j1:
+                regions[-1] = (regions[-1][0], i2, regions[-1][2], j2)
+            else:
+                regions.append((i1, i2, j1, j2))
+        for i1, i2, j1, j2 in regions:
+            if i2 - i1 == j2 - j1:
+                for a, c in zip(mine[i1:i2], seen[j1:j2]):
+                    x, y = bare(a[1]), bare(c[1])
+                    if len(y) == len(x) + 1 and any(y[:k] + y[k + 1:] == x for k in range(len(y))) and a[1][len(x):] == c[1][len(y):][:len(a[1]) - len(x)]:
+                        edits.append((a[2], a[3], y + a[1][len(x):]))
+        for start, end, new in sorted(edits, reverse=True):
+            b["block_content"] = b["block_content"][:start] + new + b["block_content"][end:]
+    return blocks
+
+
 def fix_evaluations(blocks, lines):
     """The main OCR sometimes writes '+- ]' and what follows as '+7...' (Zone sensible F5 p5: brackets lost, move numbers wrong): a text
     block with that garble takes the classic OCR's text when the latter reads more '+-' in it."""
@@ -294,6 +325,10 @@ def selfcheck():
     from moves import tokens
     lost = blk(0, "20.cxd5 Le problème reste entier. 21.Cxd7+-")
     assert fill_replies([lost], [line(10, "20.cxd5 Le problème reste entier."), line(60, "exd5 21.Cxd7+-")], tokens)[0]["block_content"].endswith("entier. exd5 21.Cxd7+-")
+    lost = blk(0, "[13...Cxg4 14.Td1!+- ] 15.Tdg1 Le clouage")
+    assert fill_letters([lost], [line(10, "[13...Cxg4 14.Tdg1!+- ] 15.Tdg1 Le clouage")], tokens)[0]["block_content"] == "[13...Cxg4 14.Tdg1!+- ] 15.Tdg1 Le clouage"
+    same = blk(0, "1.e4 e5 2.Cf3 Cc6")
+    assert fill_letters([same], [line(10, "1.e4 e5 2.Cf3 Cc6 3.Fb5")], tokens)[0]["block_content"] == "1.e4 e5 2.Cf3 Cc6"
     bad = blk(0, "11.Cf5+7...Fe7")
     assert fix_evaluations([bad], [line(10, "11.Cf5+- ] 7...Fe7")])[0]["block_content"] == "11.Cf5+- ] 7...Fe7"
     bad = blk(0, "1.e4 e5 2. Cf 3. Fc6")

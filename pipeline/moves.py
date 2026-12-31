@@ -191,7 +191,9 @@ def tokens(text, lang="fr"):
     # a numbered list of remarks ('1. Cd4 possible pour les Noirs' / '2. Cc3 mal placé'): two items in a row, a move then a plain word
     item = rf"[{p}]?[a-h][1-8](?= [a-zà-ÿ]{{3,}})"
     plan += [s.span(g) for s in re.finditer(rf"(?<![0-9.])(1\. {item})[^0-9]{{0,80}}?\s(2\. {item})", text) for g in (1, 2)]
-    plan += [m.span(1) for m in re.finditer(rf"\b(?:de|pour) jouer (?:enfin )?([{p}]?x?[a-h][1-8])", text)]  # 'le plan de jouer Fd5': an idea, not a move
+    # a lone '1. Cg5 qui vise h7 / Fc4 qui cloue ...' in the middle of a game (moves numbered 2 and more before it): a remark, not the first move
+    plan += [m.span(0) for m in re.finditer(rf"(?<![0-9.])1\. {item}", text) if re.search(r"\b(?:[2-9]|[1-9]\d)\.{1,3}[A-Za-z]", text[:m.start()])]
+    plan += [m.span(1) for m in re.finditer(rf"\b(?:(?:de|pour) jouer (?:enfin )?|sinon )([{p}]?x?[a-h][1-8])", text)]  # 'le plan de jouer Fd5', 'sinon Dd5+' (a threat): an idea, not a move
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -327,7 +329,16 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
         """Evidence that the game goes on from board b at token idx: the legal moves of the next tokens up to the first illegal one of the main
         line, variations included (a variation often tells two candidate start positions apart: the main line alone is the same for both)."""
         score = 0
-        for m in replay("", b.fen(), lang, toks=toks[idx:idx + 80]):
+        ahead, depth, last = toks[idx:idx + 80], 0, None
+        for k, (kind, val, *_) in enumerate(ahead):  # the main line's numbers jump far ahead ('19...Dxg5' then '28.De2'): another exercise starts there
+            depth += (kind == "open") - (kind == "close" and depth > 0)
+            if kind == "num" and depth == 0:
+                n = int(val.rstrip("."))
+                if last is not None and n > last + 3:
+                    ahead = ahead[:k]
+                    break
+                last = n
+        for m in replay("", b.fen(), lang, toks=ahead):
             if m["ok"]:
                 score += 1
             elif m["depth"] == 0:
@@ -473,7 +484,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             # missing before the next White move
             if (not alt and board.turn == chess.BLACK and re.search(r"[.!?]\s*$", text[:start]) and re.match(r"\s+[A-ZÀ-Ý]", text[end:])
                     and _legal(board, val, table)):
-                nxt = next(((t, u) for t, u in zip(toks[idx + 1:], toks[idx + 2:]) if t[0] != "prose"), None)
+                nxt = next(((t, u) for t, u in zip(toks[idx + 1:], toks[idx + 2:]) if t[0] not in ("prose", "move")), None)  # (squares and moves mentioned in the comment do not count)
                 if nxt and nxt[0][0] == "num" and nxt[0][1] == f"{board.fullmove_number + 1}.":
                     after = board.copy()
                     after.push_san(to_san(val, table))
@@ -812,6 +823,10 @@ def selfcheck():
     assert _stray_close(tokens(t)) is None
     t = "1.e4 e5 2.h3 Ce coup est lent. d5 Les Noirs réagissent. 3.exd5"  # Black's reply between two comments
     assert [m["san"] for m in replay(t)][-2:] == ["d5", "exd5"]
+    t = "1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 4.Fa4 Cf6 [ 4...b5 5.Fb3 sinon Dd5 et les Noirs se sauvent ] 5.0-0"  # 'sinon Dd5': a threat in prose, not a move
+    assert "Dd5" not in [m["raw"] for m in replay(t)]
+    t = "1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 4.Fa4 Cf6 5.0-0 Fe7 6.Te1 b5 7.Fb3 d6 8.c3 0-0 9.h3 Ca5 10.Fc2 c5 11.d4 Dc7 12.Cbd2 Cc6 13.Cf1 1. Cg5 qui vise h7. 13...Te8"  # '1. Cg5 qui': a remark in mid-game
+    assert not any(m["raw"] == "Cg5" for m in replay(t))
     print("moves.py self-check ok")
 
 

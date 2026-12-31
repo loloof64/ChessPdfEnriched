@@ -40,7 +40,7 @@ from parity import parity
 from export_chessbook import FIGURE, KEEP, build_tree, column_order, joined_text, page_data, text_blocks
 from moves import replay, tokens
 from trait import dot_turn
-from wordboxes import Classic, add_orphans, coordinate_flip, fill_brackets, fill_moves, fill_replies, fix_cut_moves, fix_evaluations, fill_sparse, move_rects_ocr, move_rects_textlayer
+from wordboxes import Classic, add_orphans, coordinate_flip, fill_brackets, fill_letters, fill_moves, fill_replies, fix_cut_moves, fix_evaluations, fill_sparse, move_rects_ocr, move_rects_textlayer
 from orientation import orient
 from plausibility import add_missing_king, colors_only_differ, issues, repair_king_colors
 
@@ -1119,6 +1119,7 @@ def main():
             fix_cut_moves(blocks[n], lines, lambda t: move_pairs(t, a.lang))
             fill_brackets(blocks[n], lines)
             fill_replies(blocks[n], lines, lambda t: tokens(t, a.lang))
+            fill_letters(blocks[n], lines, lambda t: tokens(t, a.lang))
         blocks[n] = dedupe(column_order(blocks[n]))
 
     # moves: pages whose text starts at move 1 first, the others from a position of another page's game
