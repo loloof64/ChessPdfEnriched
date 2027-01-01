@@ -1,3 +1,8 @@
+# 2 janv. 2027 : À REPRENDRE - coups rouges d’Analyse de parties (lot 1)
+- TourContreTour : 0 illégal, installé dans la bibliothèque. Pas de passe complète depuis ses nouvelles règles (à faire avant une prochaine régénération, demander).
+- Laurent a demandé de consigner le reste pour plus tard. Illégaux bibliothèque -> code actuel (essai, non installé) : Set2/1 4->0 (installable), Set2/4 24->14, Set2/6 12->11, Set1/3 19->18 ; inchangés : Set2/7 16, Set2/3 9, Set1/10 8, Set1/6 7, Set1/5 4, Set1/4 3, Set1/11 1.
+- Variantes imbriquées sur 4-5 niveaux : commencer par Set2/7 p6. Set1/3 avait été validé par Laurent malgré ses illégaux : à élucider.
+
 # 1 janv. 2027 : bibliothèque déplacée
 - Les 119 livres de Fabrice sont dans `~/Documents/Echecs/chessbooks/De_Fabrice/` (même arborescence) ; `regen_all.sh` y écrit.
 - Vérifications d’après la 0.3.0 terminées ; passe de contrôle `out_full18` sans recul, 11 livres améliorés et régénérés.
