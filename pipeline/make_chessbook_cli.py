@@ -1022,6 +1022,8 @@ def selfcheck():
                 dr.point((x + dx, y + dy), fill="black")  # a few outline pixels
     bl = lambda t, x, y: {"block_label": "text", "block_content": t, "block_bbox": [x, y, x + 300, y + 50]}  # the OCR put the top of the right column before the end of the left one
     assert [b["block_content"] for b in column_order([bl("a", 50, 10), bl("c", 900, 10), bl("b", 50, 500), bl("d", 900, 500)], )] == ["a", "b", "c", "d"]
+    wide = {**bl("e", 200, 900), "block_bbox": [200, 900, 1100, 950]}  # a box across both columns, below them
+    assert [b["block_content"] for b in column_order([bl("a", 50, 10), bl("b", 50, 500), wide, bl("c", 900, 10), bl("d", 900, 500)])] == ["a", "b", "c", "d", "e"]
     wrong = chess.Board("4k3/8/8/3p1p2/4P3/4K3/4P3/8 w - - 0 1")  # the kings' colours swapped (the real misreading of 'Dame contre pions' diagram 8.1)
     fixed, decided = fix_colors(wrong, im, (0, 0, 160, 160))
     assert fixed.board_fen() == "4K3/8/8/3p1p2/4P3/4k3/4P3/8" and decided

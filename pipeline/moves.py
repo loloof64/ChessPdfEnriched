@@ -390,6 +390,10 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 skip_move = idx + 1
                 moves.append({**same, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})
                 continue
+        if (kind == "num" and idx + 1 < len(toks) and toks[idx + 1][0] == "move" and moves and int(val.rstrip(".")) < board.fullmove_number
+                and re.search(r"[a-zà-ÿ]\s+$", text[:start]) and re.match(r"\s+(?:et|ou)\s+[a-zà-ÿ]", text[toks[idx + 1][3]:])):
+            skip_move = idx + 1  # 'les variantes liées à 10.Dxd8 et de ...': an earlier move cited in a sentence, the line stays where it is
+            continue
         implicit = {i for i in implicit if i < len(stack)}  # entries only leave the stack from the top
         if kind == "open" and bare_alt == idx - 1 and idx + 1 < len(toks) and toks[idx + 1][0] != "num":
             comment = True
@@ -559,12 +563,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     board, dead = closed[0], False
                 except ValueError:
                     pass
-            if mv is None and stack and idx > 0 and toks[idx - 1][0] == "num" and "semi" not in (toks[idx - 2][0], toks[max(idx - 3, 0)][0]) and not _close_ahead(toks, idx):
+            empty = mv is not None and "x" in val and not board.is_capture(mv)  # ('11.Fxf6' with nothing on f6: parse_san lets the 'x' pass)
+            if (mv is None or empty) and stack and idx > 0 and toks[idx - 1][0] == "num" and "semi" not in (toks[idx - 2][0], toks[max(idx - 3, 0)][0]) and not _close_ahead(toks, idx):
                 # a numbered move that is illegal in the variation but is exactly what an enclosing line expects: the OCR dropped a ']'
                 n, black = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
                 for lvl in range(len(stack) - 1, -1, -1):
                     ob, obl, od = stack[lvl]
-                    if (ob.fullmove_number, ob.turn == chess.BLACK) == (n, black) and _legal(ob, val, table):
+                    if ((ob.fullmove_number, ob.turn == chess.BLACK) == (n, black) and _legal(ob, val, table)
+                            and (not empty or ob.is_capture(ob.parse_san(to_san(val, table))))):
                         mv, board, before_last, dead = ob.parse_san(to_san(val, table)), ob.copy(), obl, od
                         del stack[lvl:]
                         break
@@ -654,6 +660,9 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     mv = board.parse_san(same["san"])
             if mv is None and any(m["ok"] and m["depth"] == len(stack) and m["raw"].rstrip("!?+#") == val.rstrip("!?+#") for m in moves[-6:]):
                 continue  # the book mentions again a move it has just given ('3.Rf4 serait une erreur ... 3.Rf4??'): not an illegal move
+            if re.search(r"[a-zà-ÿ]\s+$", text[:start]) and re.match(r"\s+[a-zà-ÿ]{2,}\b", text[end:]) and (
+                    mv is None or idx > 0 and toks[idx - 1][0] == "num" and int(toks[idx - 1][1].rstrip(".")) != board.fullmove_number):
+                continue  # 'les variantes liées à 10.Dxd8 et de ...': a move cited in a sentence, neither played nor an illegal one
             if mv is None:
                 # an illegal move that carries its own number, or a piece move / capture inside a numbered sequence, is an error (red,
                 # the line stops). A bare pawn square in prose ('c6 se trouve sous tension') or a lone move-looking word ('...par Th1')
@@ -881,6 +890,12 @@ def selfcheck():
     assert [m["before"].split()[0] for m in replay(t) if m["san"] == "e6"][-1] == "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR", replay(t)
     t = "1.e4 e5 2.Cf3 Cc6 3.Fc4 Cela décourage Cf6 pour le moment. Fc5 4.c3"  # a Black move told in prose before the real reply
     assert [m["san"] for m in replay(t)][-3:] == ["Bc4", "Bc5", "c3"], replay(t)
+    t = "1.e4 b5 [1...a6 2.a3 h6 Note. 2.Fxb5"  # ']' lost: nothing to take on b5 in the variation, the main line takes there
+    assert [m["depth"] for m in replay(t)][-1] == 0, replay(t)
+    t = "1.e4 e5 2.Cf3 Voyez les lignes avec 5.Dxd8 et les autres. Cc6"  # an impossible move cited mid-sentence is no error
+    assert all(m["ok"] for m in replay(t)) and replay(t)[-1]["san"] == "Nc6", replay(t)
+    t = "1.e4 d5 2.exd5 Nous verrons les suites de 5.Fa6 et les autres. Dxd5"  # a legal move cited with another number
+    assert [m["san"] for m in replay(t)] == ["e4", "d5", "exd5", "Qxd5"], replay(t)
     print("moves.py self-check ok")
 
 

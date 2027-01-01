@@ -20,7 +20,10 @@ def column_order(blocks):
     right = lambda b: b["block_bbox"][0] >= mid - 20  # a block spanning both columns (title, header) counts as left: it comes first
     if sum(right(b) for b in texts) < 2 or sum(not right(b) and b["block_bbox"][2] < mid + 60 for b in texts) < 2:
         return blocks
-    return sorted(blocks, key=lambda b: (right(b), b["block_bbox"][1]))
+    # what is printed across both columns below them (a conclusion box) comes after the right column, not between the two
+    end = max(b["block_bbox"][3] for b in texts if right(b))
+    foot = min((b["block_bbox"][1] for b in blocks if b["block_bbox"][1] >= end and b["block_bbox"][0] < mid - 100 and b["block_bbox"][2] > mid + 100), default=float("inf"))
+    return sorted(blocks, key=lambda b: (b["block_bbox"][1] >= foot, right(b), b["block_bbox"][1]))
 
 
 def joined_text(blocks):
