@@ -1,3 +1,7 @@
+# 1 janv. 2027 : bibliothèque déplacée
+- Les 119 livres de Fabrice sont dans `~/Documents/Echecs/chessbooks/De_Fabrice/` (même arborescence) ; `regen_all.sh` y écrit.
+- Vérifications d’après la 0.3.0 terminées ; passe de contrôle `out_full18` sans recul, 11 livres améliorés et régénérés.
+
 # 31 déc. 2026 (nuit) : bibliothèque régénérée (119 livres)
 - Les 2 échecs (Championnat du monde 2024, 1 et 2) : PaddleOCR gardait la mémoire GPU ; libérée par `Ocr.release()` (2 min par livre). Les 2 livres sont régénérés.
 - Vérifications remises à plus tard par Laurent : Top 12 p2 d4 (dame b6), AnalyseParties Set1 3/7/8/9, Matériel différencié, livres 07-10.

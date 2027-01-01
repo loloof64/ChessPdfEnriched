@@ -1,7 +1,7 @@
 #!/bin/bash
-# Regenerates all PDFs of Ebooks/DeFabrice into chessbooks/, same folder hierarchy. Failures go to work/regen_failures.txt.
+# Regenerates all PDFs of Ebooks/DeFabrice into chessbooks/De_Fabrice/, same folder hierarchy. Failures go to work/regen_failures.txt.
 cd "$(dirname "$0")" || exit 1
-SRC=~/Documents/Echecs/Ebooks/DeFabrice; DST=~/Documents/Echecs/chessbooks
+SRC=~/Documents/Echecs/Ebooks/DeFabrice; DST=~/Documents/Echecs/chessbooks/De_Fabrice
 mapfile -t PDFS < <(find "$SRC" -name '*.pdf' | sort)
 S=${START:-1}; [ "$S" -gt 1 ] || : > work/regen_failures.txt; T0=$SECONDS  # START=n resumes at book n and keeps the failures list
 for i in "${!PDFS[@]}"; do
