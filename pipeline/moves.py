@@ -228,7 +228,8 @@ def tokens(text, lang="fr"):
             if parens:
                 parens -= 1
             elif label := re.search(r"(?:^|[^\w.])([A-Za-z][1-9]?)$", text[max(0, m.start() - 3):m.start()]):
-                if text[:m.start() - len(label[1])].rstrip().endswith(","):
+                before = text[:m.start() - len(label[1])].rstrip()
+                if before.endswith(",") or (before.endswith(".") and label[1][0] in "BCDEFGH"):  # (the ';' before a later label may be lost)
                     out.append(("semi", ";", m.start(), m.end()))  # '57.Ff1=, B) 56.Ff2': the OCR read the ';' between two alternatives as a comma
                 continue  # 'A)' / 'A1)': the label of an alternative (no parenthesis open), not a closing parenthesis
         if text[pos:m.start()].strip(" \n\t,;:.()"):
@@ -276,8 +277,8 @@ def _stray_close(toks, reach=60):
         elif kind == "close":
             if depth == 0:
                 c = last_top.get(val)
-                if c is None or k - c > reach:
-                    return None
+                if c is None or (k - c > reach and not any(t[0] == "open" for t in toks[max(0, c - 3):c])):  # a variation of one move
+                    return None  # ('[7.dxc5!?]' closed by the OCR before a diagram) may go on for the whole page
                 # ... unless the numbers go back right after that ']' ('12.Dd4+ ...] 11.Dd2'): there the variation really ended, and the stray
                 # bracket is one whose '[' the OCR lost
                 number = lambda t: int(t[1].rstrip("."))
@@ -383,6 +384,11 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             if same and ply < 2 * board.fullmove_number - (board.turn == chess.WHITE) - 1 and (back := _recall(toks, idx + 1, board, moves, table)):
                 board, before_last, dead, skip_move = back, None, False, idx + 1  # a move of this line named again: not replayed, no return to a diagram
                 moves.append({**same, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})  # (still clickable)
+                continue
+            if (same and ply < 2 * board.fullmove_number - (board.turn == chess.WHITE) - 1 and re.search(r"[a-zà-ÿ]\s+$", text[:start])
+                    and re.match(r"\s+[a-zà-ÿ]{2,}\b", text[toks[idx + 1][3]:])):  # 'qui justifie 7.dxc5 et ...': cited in a sentence
+                skip_move = idx + 1
+                moves.append({**same, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})
                 continue
         implicit = {i for i in implicit if i < len(stack)}  # entries only leave the stack from the top
         if kind == "open" and bare_alt == idx - 1 and idx + 1 < len(toks) and toks[idx + 1][0] != "num":
@@ -516,6 +522,11 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     alt = _legal(after, nxt[1][1], table)
             if dead or not (run_ok.get(idx) or (plausible_lone(val, pieces) and board.turn == chess.BLACK) or alt):
                 continue
+            if board.turn == chess.BLACK and idx > 0 and toks[idx - 1][0] == "prose" and toks[idx + 1:idx + 2] and toks[idx + 1][0] != "num":
+                # 'Il décourage ainsi Ch5, ... Dxc5 8.Fe2': Black's reply is the move printed right before the next White number
+                k = next((k for k in range(idx + 1, len(toks) - 1) if toks[k][0] not in ("prose", "move") or toks[k + 1][0] == "num"), None)
+                if k and toks[k][0] == "move" and toks[k + 1][1] == f"{board.fullmove_number + 1}." and _legal(board, toks[k][1], table):
+                    continue
             if stack and idx > 0 and toks[idx - 1][0] == "num":
                 # '20...Dxf3? 21.Txh5 ) 11...Cd4' with the final ']' lost: the number says Black at move 11, the line is at White's 21st, and
                 # an enclosing line is exactly there: that line goes on (even when the move would be legal here for the other side)
@@ -566,7 +577,9 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                         mv, board, before_last, dead = obl.parse_san(to_san(val, table)), obl.copy(), obl, False
                         del stack[lvl + 1:]
                         break
-            if mv is None and not dead and idx > 1 and toks[idx - 1][0] == "num" and (toks[idx - 2][0] == "open" or "semi" in (toks[idx - 2][0], toks[max(idx - 3, 0)][0])):
+            semi = idx > 1 and "semi" in (toks[idx - 2][0], toks[max(idx - 3, 0)][0])  # (the number after a ';' rules, even over a legal move)
+            if not dead and idx > 1 and toks[idx - 1][0] == "num" and (mv is None and toks[idx - 2][0] == "open" or semi and (
+                    mv is None or (int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")) != (board.fullmove_number, board.turn == chess.BLACK))):
                 # the first move of a bracket that does not fit the position before the last move: the book varies an EARLIER move of the line
                 # (a White move written after Black's reply: '13.Rg4! h3 [13.Rg2?? ...]'), or the line an unbracketed alternative left
                 n_, blk_ = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
@@ -858,6 +871,16 @@ def selfcheck():
     assert all(m["ok"] for m in r) and [m["san"] for m in r][9:] == "g6 Bc4 Bg7 O-O O-O h3 Re8 a3 a6".split(), r
     t = "1.d48Cf6 532.c45g6363.Cc3 7Fg7 5 4.e4 10d6 8 5.Cf3 80-0 616.Fe2 46e5 5 7.h3 9 a6 3 8.a3 7 b6 2 9.b3 8 h6 4 10.g3 6 11.a4"  # times glued before the next move too
     assert [m["san"] for m in replay(t)][:19] == "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 h3 a6 a3 b6 b3 h6 g3 a4".split()[:19], replay(t)
+    t = "1.e4 e5 [2.Cc3!?] Ce coup est a noter. Cf6 3.f4 d5 4.fxe5 Cxe4 " + "Cf3 " * 70 + "] 2.Cf3"  # the OCR closed a variation after its first move
+    assert _stray_close(tokens(t)) is not None
+    t = "1.e4 [1.d4 A) 1...d5 2.c4 e6 ; A2) 1...f5 2.g3 Merci. B) 1...e5 2.dxe5 ] 1...c5"  # the ';' before 'B)' is lost
+    assert [(m["san"], m["ok"]) for m in replay(t)][-3:] == [("e5", True), ("dxe5", True), ("c5", True)], replay(t)
+    t = "1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 4.c3 Ce coup justifie 2.Cf3 et la suite. Cf6 5.d4"  # a move cited again mid-sentence
+    assert all(m["ok"] for m in replay(t)) and [m["san"] for m in replay(t)][-2:] == ["Nf6", "d4"], replay(t)
+    t = "1.e4 [1.d4 A) 1...d5 2.c4 e6 3.Cc3 ; B) 1...e6 2.c4 ]"  # '1...e6' is also legal where A) ends: the number rules
+    assert [m["before"].split()[0] for m in replay(t) if m["san"] == "e6"][-1] == "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR", replay(t)
+    t = "1.e4 e5 2.Cf3 Cc6 3.Fc4 Cela décourage Cf6 pour le moment. Fc5 4.c3"  # a Black move told in prose before the real reply
+    assert [m["san"] for m in replay(t)][-3:] == ["Bc4", "Bc5", "c3"], replay(t)
     print("moves.py self-check ok")
 
 

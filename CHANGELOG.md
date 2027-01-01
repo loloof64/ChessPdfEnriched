@@ -9,6 +9,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 
 ### Conversion
 
+- Moves: a move told in prose or cited again mid-sentence no longer replaces the real one; a variation the OCR closed after its first move, a lost `;` before `B)` and a move number after `;` are honoured (Analyse de parties, Set1 7).
 - Fixed: the OCR kept the graphics card memory while the diagrams were read, so that some books ran past any time limit.
 
 ## [0.3.0] - 2026-12-31
