@@ -11,6 +11,7 @@ import 'move_tree.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'ui_language.dart';
@@ -282,6 +283,31 @@ class _ReaderPageState extends State<ReaderPage> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    _loadZoom();
+  }
+
+  /// The zoom chosen is kept for the next book and the next launch: 'page', 'width' or a percentage.
+  Future<void> _loadZoom() async {
+    try {
+      final v = (await SharedPreferences.getInstance()).get('zoom');
+      if (mounted && v is String) _applyZoom(v);
+    } catch (_) {} // a storage failure only costs the memory of the choice
+  }
+
+  void _applyZoom(String v) {
+    final p = double.tryParse(v);
+    if (p == null && v != 'page' && v != 'width') return;
+    setState(() {
+      fit = p == null ? v : '';
+      if (p != null) percent = p;
+    });
+  }
+
+  Future<void> _setZoom(String v) async {
+    _applyZoom(v);
+    try {
+      await (await SharedPreferences.getInstance()).setString('zoom', v);
+    } catch (_) {}
   }
 
   // the two buttons that may offer several moves: the arrow keys open their menu
@@ -444,10 +470,7 @@ class _ReaderPageState extends State<ReaderPage> {
             (p) => p < now - 0.5,
             orElse: () => _presets.first,
           );
-    setState(() {
-      fit = '';
-      percent = next;
-    });
+    _setZoom('$next');
   }
 
   String _zoomLabel(AppLocalizations l) => fit == 'page'
@@ -789,10 +812,7 @@ class _ReaderPageState extends State<ReaderPage> {
           ),
           PopupMenuButton<String>(
             tooltip: l.zoomLevel,
-            onSelected: (v) => setState(() {
-              fit = (v == 'page' || v == 'width') ? v : '';
-              if (fit.isEmpty) percent = double.parse(v);
-            }),
+            onSelected: _setZoom,
             itemBuilder: (_) => [
               PopupMenuItem(value: 'page', child: Text(l.zoomFitPage)),
               PopupMenuItem(value: 'width', child: Text(l.zoomFitWidth)),

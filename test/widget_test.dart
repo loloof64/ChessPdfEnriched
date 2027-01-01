@@ -4,6 +4,7 @@ import 'package:chessground/chessground.dart';
 import 'package:chess_pdf_enriched/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('offers to open a book when none is given (English by default)', (WidgetTester tester) async {
@@ -38,5 +39,25 @@ void main() {
     await tester.tap(find.byWidgetPredicate((w) => w is InkWell && w.onSecondaryTap != null));
     await tester.pump();
     expect(tester.widget<StaticChessboard>(find.byType(StaticChessboard)).settings.enableCoordinates, isTrue);
+  });
+
+  testWidgets('the zoom is kept for the next book and the next launch', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Book book() => Book('t.chessbook', 'T', {
+      1: {'width': 600, 'height': 800, 'moves': [], 'blocks': [], 'diagrams': []},
+    }, Archive(), {}, 200);
+    await tester.pumpWidget(ReaderApp(initial: book()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Zoom level'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('150 %').last);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox()); // application closed
+    await tester.pumpWidget(ReaderApp(initial: book()));
+    await tester.pumpAndSettle();
+    expect(find.text('150 %'), findsOneWidget);
   });
 }

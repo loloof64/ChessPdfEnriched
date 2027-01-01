@@ -7,6 +7,10 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 
 ## [Unreleased]
 
+### Reader
+
+- Fixed: the zoom level is kept when another book is opened and when the application is closed.
+
 ### Conversion
 
 - Moves: a page where the main OCR invented captures (`Rxg4` for `Rf3`) takes the classic OCR text; a move named after `interdisant`, `empêchant` or `évitant` is not played (rook endings with unequal material).
