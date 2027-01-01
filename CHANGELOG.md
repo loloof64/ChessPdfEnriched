@@ -7,6 +7,14 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
+### Highlights
+
+- **The zoom is remembered** from one book to the next and between launches.
+- **Fewer illegal and missing moves:** variations, moves cited in sentences, OCR mistakes.
+- **Make your books again** to get the move fixes.
+
 ### Reader
 
 - Fixed: the zoom level is kept when another book is opened and when the application is closed.
