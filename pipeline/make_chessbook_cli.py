@@ -41,7 +41,7 @@ from parity import parity
 from export_chessbook import FIGURE, KEEP, build_tree, column_order, joined_text, page_data, text_blocks
 from moves import replay, tokens
 from trait import dot_turn
-from wordboxes import Classic, add_orphans, coordinate_flip, drop_echo, fill_brackets, fill_letters, fill_moves, fill_replies, fix_cut_moves, fix_evaluations, fill_sparse, move_rects_ocr, move_rects_textlayer
+from wordboxes import Classic, add_orphans, coordinate_flip, drop_echo, fill_brackets, fill_letters, fill_moves, fill_replies, fix_cut_moves, fix_false_captures, fix_evaluations, fill_sparse, move_rects_ocr, move_rects_textlayer
 from orientation import orient
 from plausibility import add_missing_king, colors_only_differ, issues, repair_king_colors
 
@@ -1125,6 +1125,7 @@ def main():
             blocks[n] += missed_boards(Image.open(pngs[n]).convert("RGB"), lines, blocks[n])
             fill_sparse(blocks[n], lines)
             drop_echo(blocks[n], lines)
+            fix_false_captures(blocks[n], lines, lambda t: tokens(t, a.lang))
             fill_moves(blocks[n], lines, lambda t: move_pairs(t, a.lang))
             add_orphans(blocks[n], lines, lambda t: has_moves(t, a.lang))
             fix_evaluations(blocks[n], lines)

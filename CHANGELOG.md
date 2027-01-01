@@ -9,6 +9,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 
 ### Conversion
 
+- Moves: a page where the main OCR invented captures (`Rxg4` for `Rf3`) takes the classic OCR text; a move named after `interdisant`, `empêchant` or `évitant` is not played (rook endings with unequal material).
 - Moves: moves the OCR wrote twice are read once; a move of the game named in a sentence inside a variation is not played; `(Diagramme)` no longer disturbs the reading (Analyse de parties, Set1 9).
 - Moves: a conclusion box across both columns no longer splits the text; a capture of an empty square ends a variation whose `]` was lost; moves cited mid-sentence are not played (Analyse de parties, Set1 8).
 - Moves: a move told in prose or cited again mid-sentence no longer replaces the real one; a variation the OCR closed after its first move, a lost `;` before `B)` and a move number after `;` are honoured (Analyse de parties, Set1 7).

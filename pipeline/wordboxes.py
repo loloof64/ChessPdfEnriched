@@ -8,6 +8,7 @@ and put clickable overlays on it.
 Usage as a script: wordboxes.py PAGE.png   (prints the classic OCR lines found)
 """
 import difflib
+from collections import Counter
 import re
 import json
 import sys
@@ -236,6 +237,22 @@ def fill_brackets(blocks, lines, context=4):
     return blocks
 
 
+def fix_false_captures(blocks, lines, tokens, least=3):
+    """The main OCR can invent captures all over a block ('Rxg4' for 'Rf3', 'Txg4' for 'Tg4'), losing moves around them: a text block with at
+    least `least` captures that the classic OCR does not read, where the latter reads no fewer moves, takes the classic text."""
+    def moves_of(text):
+        return [t[1].rstrip("!?+#") for t in tokens(text) if t[0] == "move"]
+    for b in blocks:
+        if b["block_label"] != "text":
+            continue
+        new = block_stream(lines, b["block_bbox"])[0].strip()
+        mine, seen = moves_of(b["block_content"]), moves_of(new)
+        invented = Counter(m for m in mine if "x" in m) - Counter(m for m in seen if "x" in m)
+        if sum(invented.values()) >= least and len(seen) >= len(mine):
+            b["block_content"] = new
+    return blocks
+
+
 def drop_echo(blocks, lines):
     """The OCR sometimes writes the moves of a variation twice, once before its '[': that first copy is removed when the classic OCR reads them once."""
     seen = "".join("".join(t for t, _ in ln["pieces"]) for ln in lines).replace(" ", "")
@@ -423,4 +440,7 @@ if __name__ == "__main__":
         echo = [{"block_content": "22.h4 bien. Dh3 23.f3 Txe3 24.Tae1 [22.Dd2 Dh3 23.f3 Txe3 24.Tae1 Txe1]"}]
     drop_echo(echo, [{"pieces": [("22.h4 bien.", None), ("[22.Dd2 Dh3 23.f3 Txe3 24.Tae1 Txe1]", None)]}])
     assert echo[0]["block_content"] == "22.h4 bien. [22.Dd2 Dh3 23.f3 Txe3 24.Tae1 Txe1]"
+    bad = [{"block_label": "text", "block_bbox": [0, 0, 100, 100], "block_content": "6.Rxg4 7.Txg4+ 8.Rxg2"}]
+    fix_false_captures(bad, [{"pieces": [("6.Rf3 7.Tf4+ 8.Rf2", [1, 1, 90, 10])]}], lambda t: [("move", w.split(".")[1]) for w in t.split()])
+    assert bad[0]["block_content"] == "6.Rf3 7.Tf4+ 8.Rf2"
     print(char_boxes([(t, b) for t, b in ln["pieces"]])[0])

@@ -220,6 +220,7 @@ def tokens(text, lang="fr"):
     # a lone '1. Cg5 qui vise h7 / Fc4 qui cloue ...' in the middle of a game (moves numbered 2 and more before it): a remark, not the first move
     plan += [m.span(0) for m in re.finditer(rf"(?<![0-9.])1\. {item}", text) if re.search(r"\b(?:[2-9]|[1-9]\d)\.{1,3}[A-Za-z]", text[:m.start()])]
     plan += [m.span(1) for m in re.finditer(rf"\b(?:(?:de|pour) jouer (?:enfin )?|sinon )([{p}]?x?[a-h][1-8])", text)]  # 'le plan de jouer Fd5', 'sinon Dd5+' (a threat): an idea, not a move
+    plan += [m.span(1) for m in re.finditer(rf"\b(?:interdisant|empêchant|évitant) ([{p}]x?[a-h][1-8])", text)]  # 'en interdisant Td1': prevented, not played
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -922,4 +923,5 @@ if __name__ == "__main__":
     assert [(m["raw"], m["ok"], m["depth"]) for m in replay(t)][-2:] == [("Cf6", True, 1), ("d3", True, 1)]
     t = "1.e4 e5 2.Cf3 Cc6 [2...d6 3.d4 (3.Fc4 Fg4 4.Cc3 affaibli par 2...d6 g6 5.h3)]"  # a move named in a sentence, then Black's reply
     assert all(m["ok"] for m in replay(t))
+    assert all(m["raw"] != "Fc4" for m in replay("1.e4 e5 2.Cf3 en interdisant Fc4 ensuite. Cc6 3.d4"))
     print(" ".join(("" if m["depth"] == 0 else "(" * m["depth"]) + (m["san"] or "??" + m["raw"]) for m in ms))
