@@ -221,6 +221,9 @@ def tokens(text, lang="fr"):
     plan += [m.span(0) for m in re.finditer(rf"(?<![0-9.])1\. {item}", text) if re.search(r"\b(?:[2-9]|[1-9]\d)\.{1,3}[A-Za-z]", text[:m.start()])]
     plan += [m.span(1) for m in re.finditer(rf"\b(?:(?:de|pour) jouer (?:enfin )?|sinon )([{p}]?x?[a-h][1-8])", text)]  # 'le plan de jouer Fd5', 'sinon Dd5+' (a threat): an idea, not a move
     plan += [m.span(1) for m in re.finditer(rf"\b(?:interdisant|empêchant|évitant) ([{p}]x?[a-h][1-8])", text)]  # 'en interdisant Td1': prevented, not played
+    # 'si jamais 3.Rd4 dans ce cas Tb6': a supposition told in a sentence; 'Tg8 est également possible': a move named, not played
+    plan += [m.span(g) for m in re.finditer(rf"\bsi\s+jamais\s+\d+\.+\s*([{p}]x?[a-h][1-8])\s+dans\s+ce\s+cas\s+([{p}]x?[a-h][1-8])", text) for g in (1, 2)]
+    plan += [m.span(1) for m in re.finditer(rf"([{p}]x?[a-h][1-8]) est (?:également|aussi) possible", text)]
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -924,4 +927,6 @@ if __name__ == "__main__":
     t = "1.e4 e5 2.Cf3 Cc6 [2...d6 3.d4 (3.Fc4 Fg4 4.Cc3 affaibli par 2...d6 g6 5.h3)]"  # a move named in a sentence, then Black's reply
     assert all(m["ok"] for m in replay(t))
     assert all(m["raw"] != "Fc4" for m in replay("1.e4 e5 2.Cf3 en interdisant Fc4 ensuite. Cc6 3.d4"))
+    t = "1.e4 e5 2.Cf3 Cc6 si jamais 3. Fc4 dans ce\ncas Fc5. 3.Fb5 Cd4 est également possible. a6"
+    assert [m["raw"] for m in replay(t)] == ["e4", "e5", "Cf3", "Cc6", "Fb5", "a6"]
     print(" ".join(("" if m["depth"] == 0 else "(" * m["depth"]) + (m["san"] or "??" + m["raw"]) for m in ms))

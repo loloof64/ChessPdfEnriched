@@ -228,8 +228,9 @@ def fill_brackets(blocks, lines, context=4):
         add = []
         end = ("equal", 0, context, 0, 0)  # a bracket opening or closing the block has nothing before or after it
         for before, (tag, i1, _, j1, j2), after in zip([end] + ops, ops, ops[1:] + [end]):
+            closes = other[j1:j2] == "]" and re.match(r"\d+\.", other[j2:]) and after[2] - after[1] >= 2 * context  # (a long match after it is enough)
             if (tag == "insert" and set(other[j1:j2]) <= set("[])") and before[0] == after[0] == "equal"
-                    and before[2] - before[1] >= context and after[2] - after[1] >= context):
+                    and (before[2] - before[1] >= context or closes) and after[2] - after[1] >= context):
                 add.append((0 if not i1 else at[i1 - 1] + 1 if other[j1] in "])" else at[i1], other[j1:j2]))
         for pos, bracket in reversed(add):
             text = text[:pos] + bracket + text[pos:]
@@ -443,4 +444,7 @@ if __name__ == "__main__":
     bad = [{"block_label": "text", "block_bbox": [0, 0, 100, 100], "block_content": "6.Rxg4 7.Txg4+ 8.Rxg2"}]
     fix_false_captures(bad, [{"pieces": [("6.Rf3 7.Tf4+ 8.Rf2", [1, 1, 90, 10])]}], lambda t: [("move", w.split(".")[1]) for w in t.split()])
     assert bad[0]["block_content"] == "6.Rf3 7.Tf4+ 8.Rf2"
+    lost = [{"block_label": "text", "block_bbox": [0, 0, 100, 100], "block_content": "voir la solution N 5...Tc1+ 6.Rd8"}]
+    fill_brackets(lost, [{"pieces": [("voir la solutioN ] 5...Tc1+ 6.Rd8", [1, 1, 90, 10])]}])
+    assert lost[0]["block_content"] == "voir la solution N] 5...Tc1+ 6.Rd8" or lost[0]["block_content"] == "voir la solution N ]5...Tc1+ 6.Rd8", lost
     print(char_boxes([(t, b) for t, b in ln["pieces"]])[0])
