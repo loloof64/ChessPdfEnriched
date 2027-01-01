@@ -211,6 +211,7 @@ def tokens(text, lang="fr"):
     text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
     # the '(#)' / '{#}' mark of an exercise, its brackets often mixed up by the OCR ('(#}'): no parenthesis opens there; same length
     text = re.sub(r"[({]\s*#\s*[)}]", lambda m: " " * len(m[0]), text)
+    text = re.sub(r"\(\s*[Dd]iagramme\s*\)", lambda m: " " * len(m[0]), text)  # '(Diagramme)' in place of a picture: no parenthesis either
     # moves chained with dashes are a plan told in a sentence ('par g3-Fg2-Ff4'), not moves played
     plan = [m.span() for m in re.finditer(rf"(?<![0-9a-zA-Z-])[{p}]?[a-h][1-8](?:-[{p}]?[a-h][1-8])+", text)]
     # a numbered list of remarks ('1. Cd4 possible pour les Noirs' / '2. Cc3 mal placé'): two items in a row, a move then a plain word
@@ -390,6 +391,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 skip_move = idx + 1
                 moves.append({**same, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})
                 continue
+            # 'exacerbé par 8...b6 Dxd5': a move of an enclosing line named in a sentence, the bare reply after it belongs to the current line
+            if (ply < 2 * board.fullmove_number - (board.turn == chess.WHITE) - 1 and re.search(r"[a-zà-ÿ]\s+$", text[:start])
+                    and toks[idx + 2:idx + 3] and toks[idx + 2][0] == "move" and _legal(board, toks[idx + 2][1], table)):
+                cited = next((m for m in reversed(moves) if m["ok"] and m["ply"] == ply and m["raw"].rstrip("!?+#") == toks[idx + 1][1].rstrip("!?+#")), None)
+                if cited:
+                    skip_move = idx + 1
+                    moves.append({**cited, "raw": toks[idx + 1][1], "span": [start, toks[idx + 1][3]]})
+                    continue
         if (kind == "num" and idx + 1 < len(toks) and toks[idx + 1][0] == "move" and moves and int(val.rstrip(".")) < board.fullmove_number
                 and re.search(r"[a-zà-ÿ]\s+$", text[:start]) and re.match(r"\s+(?:et|ou)\s+[a-zà-ÿ]", text[toks[idx + 1][3]:])):
             skip_move = idx + 1  # 'les variantes liées à 10.Dxd8 et de ...': an earlier move cited in a sentence, the line stays where it is
@@ -909,4 +918,8 @@ if __name__ == "__main__":
     text = " ".join(b["block_content"] for p in args for b in json.load(open(p)) if b["block_label"] in ("text", "paragraph_title"))
     ms = replay(text, lang=lang)
     print(len(ms), "moves,", sum(not m["ok"] for m in ms), "illegal")
+    t = "1.e4 e5 2.Cf3 [2.Fc4]\n(Diagramme)\nCf6 3.d3"  # the ']' printed at the end of the variation, read too early
+    assert [(m["raw"], m["ok"], m["depth"]) for m in replay(t)][-2:] == [("Cf6", True, 1), ("d3", True, 1)]
+    t = "1.e4 e5 2.Cf3 Cc6 [2...d6 3.d4 (3.Fc4 Fg4 4.Cc3 affaibli par 2...d6 g6 5.h3)]"  # a move named in a sentence, then Black's reply
+    assert all(m["ok"] for m in replay(t))
     print(" ".join(("" if m["depth"] == 0 else "(" * m["depth"]) + (m["san"] or "??" + m["raw"]) for m in ms))

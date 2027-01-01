@@ -236,6 +236,23 @@ def fill_brackets(blocks, lines, context=4):
     return blocks
 
 
+def drop_echo(blocks, lines):
+    """The OCR sometimes writes the moves of a variation twice, once before its '[': that first copy is removed when the classic OCR reads them once."""
+    seen = "".join("".join(t for t, _ in ln["pieces"]) for ln in lines).replace(" ", "")
+    for b in blocks:
+        text = b.get("block_content") or ""
+        for m in reversed(list(re.finditer(r"\[", text))):
+            words = list(re.finditer(r"\S+", text[:m.start()]))
+            after = " " + " ".join(text[m.end():].split()) + " "
+            for i in range(max(0, len(words) - 16), len(words) - 3):  # the longest run of at least 4 words that is repeated
+                run = [w[0] for w in words[i:]]
+                if re.search(r"\d\.", " ".join(run)) and f" {' '.join(run)} " in after[:200] and seen.count("".join(run)) == 1:
+                    text = text[:words[i].start()] + text[m.start():]
+                    break
+        if text:
+            b["block_content"] = text
+
+
 def add_orphans(blocks, lines, has_moves):
     """Add as a text block each classic-OCR line that lies inside no block of the main OCR and holds moves ('31.g4' printed above a
     diagram that the main OCR skipped). It goes before the text block under it in its column (reading order), else at the end."""
@@ -403,4 +420,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]:
         selfcheck(); sys.exit()
     for ln in Classic().lines(sys.argv[1])[:10]:
-        print(char_boxes([(t, b) for t, b in ln["pieces"]])[0])
+        echo = [{"block_content": "22.h4 bien. Dh3 23.f3 Txe3 24.Tae1 [22.Dd2 Dh3 23.f3 Txe3 24.Tae1 Txe1]"}]
+    drop_echo(echo, [{"pieces": [("22.h4 bien.", None), ("[22.Dd2 Dh3 23.f3 Txe3 24.Tae1 Txe1]", None)]}])
+    assert echo[0]["block_content"] == "22.h4 bien. [22.Dd2 Dh3 23.f3 Txe3 24.Tae1 Txe1]"
+    print(char_boxes([(t, b) for t, b in ln["pieces"]])[0])
