@@ -7,6 +7,10 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 
 ## [Unreleased]
 
+### Reader
+
+- Each book is reopened on the page it was left at.
+
 ### Conversion
 
 - Moves: a `]` read only by the classic OCR is put back before a move number; `si jamais 3.Rd4 dans ce cas Tb6` and `Tg8 est également possible` are not played (rook against rook endings).

@@ -284,6 +284,27 @@ class _ReaderPageState extends State<ReaderPage> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     _loadZoom();
+    _loadPage();
+  }
+
+  /// Each book, known by its file path, is reopened on the page it was left at.
+  String get _pageKey => 'page:${widget.book.path}';
+
+  Future<void> _loadPage() async {
+    try {
+      final p = (await SharedPreferences.getInstance()).get(_pageKey);
+      // (the book may have been generated again with other pages)
+      if (mounted && p is int && widget.book.pages.containsKey(p)) {
+        setState(() => page = p);
+        _pageCtl.text = '$p';
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePage() async {
+    try {
+      await (await SharedPreferences.getInstance()).setInt(_pageKey, page);
+    } catch (_) {}
   }
 
   /// The zoom chosen is kept for the next book and the next launch: 'page', 'width' or a percentage.
@@ -392,6 +413,7 @@ class _ReaderPageState extends State<ReaderPage> {
     if (p != page) {
       setState(() => page = p);
       _pageCtl.text = '$p';
+      _savePage();
     }
     if (!start) return _pick(widget.book.moveById[id]!);
     setState(() {
@@ -512,6 +534,7 @@ class _ReaderPageState extends State<ReaderPage> {
       selectedDiagram = null;
     });
     _pageCtl.text = '$p';
+    _savePage();
   }
 
   void _step(int delta) {

@@ -60,4 +60,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('150 %'), findsOneWidget);
   });
+
+  testWidgets('each book is reopened on the page it was left at', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Book book(String path) => Book(path, 'T', {
+      for (final n in [1, 2, 3]) n: {'width': 600, 'height': 800, 'moves': [], 'blocks': [], 'diagrams': []},
+    }, Archive(), {}, 200);
+    Future<String> open(String path) async {
+      await tester.pumpWidget(const SizedBox()); // application closed
+      await tester.pumpWidget(ReaderApp(initial: book(path)));
+      await tester.pumpAndSettle();
+      return tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    }
+    await open('a.chessbook');
+    await tester.enterText(find.byType(TextField), '3');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(await open('b.chessbook'), '1');
+    expect(await open('a.chessbook'), '3');
+  });
 }
