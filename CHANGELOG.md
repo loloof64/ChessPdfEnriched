@@ -20,6 +20,8 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 - A numbered White move the main OCR lost between two Black moves is put back from the classic OCR.
 - Moves without number chained in a sentence (`Dd8 ou Dc7 suivi Cxe2 puis Fb5`) are not played.
 - A `;` inside a variation also ends the unbracketed alternatives still open in it.
+- A sentence the author repeats no longer cuts the first paragraph holding it (the opening of a game was lost).
+- `∓]` read as a single `1` before a move number closes the variation.
 
 ## [0.3.1] - 2027-01-01
 

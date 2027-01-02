@@ -213,6 +213,7 @@ def tokens(text, lang="fr"):
     text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
     text = text.replace(".….", "...")  # '1.….Cf6': the classic OCR's writing of '1...Cf6'; same length
     text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
+    text = re.sub(r"(?<=[a-h][1-8])1(?=[1-9]\d\s*\.(?!\d))", "]", text)  # 'Ce5114.Cc2' for 'Ce5∓] 14.Cc2': sign and ']' read as one 1; same length
     text = re.sub(r"(?<=[a-h][1-8]|-0)FM\b", "  ", text)  # 'cxd4FM: ...': the coach's initials glued to the move; same length
     text = re.sub(r"0\s?-\s?0\s?-(?=\s*(?:0-1|1-0))", lambda m: " " * len(m[0]), text)  # '0- 0- 0-1': debris before the result, not a castle; same length
     text = re.sub(r"(?<=[a-h][1-8])1(?=\?)", "!", text)  # 'Tc11?' for 'Tc1!?': no rank 11; same length
@@ -768,6 +769,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
 
 
 def selfcheck():
+    assert [x[1] for x in tokens("[13...Cc6 14.d5 Ce5114.Cc2") if x[0] in ("close", "num")] == ["13...", "14.", "]", "14."], "']' read as a '1'"
     t = "gain de qualite : Dd8 ou Dc7 suivi Cxe2 puis Fb5. Cxd1 [17...Dc7 18.Dd2]"
     assert [x[1] for x in tokens(t) if x[0] == "move"] == ["Cxd1", "Dc7", "Dd2"], "moves weighed in a sentence"
     assert [x[1] for x in tokens("12.Fd2 suivi de Fc3") if x[0] == "move"] == ["Fd2", "Fc3"]  # (the numbered one stays)

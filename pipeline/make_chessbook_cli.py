@@ -252,6 +252,9 @@ def flag_boxes(blocks, page):
             b["reference"] = True
 
 
+NUMBERED = re.compile(r"\d{1,3}\.(?:\.\.)?(?:[RDTFC][a-h1-8]?x?[a-h][1-8]|(?:[a-h]x)?[a-h][1-8]|0-0)")  # '12.Cf3' in a text without spaces
+
+
 def dedupe(blocks):
     """The OCR sometimes runs past its box and repeats the text of the NEXT blocks at the end of a block: cut each block at
     the start of any later block's text it contains (otherwise those moves are read twice). The comparison ignores ALL whitespace
@@ -281,6 +284,13 @@ def dedupe(blocks):
                 # a later window found: the text before it must be the start of the next block, typos aside (an author repeating one of his
                 # sentences, Position critique 8 p9, is no overrun: the block was cut 4 characters in, losing a whole game)
                 aligned = off == 0 or at < off or difflib.SequenceMatcher(None, flat[at - off:at], sb[:off]).ratio() >= .6
+                # an overrun only repeats what stands elsewhere: when most numbered moves the cut would drop are nowhere else, it is no repeat
+                # (the author asks the same question twice, AnalyseParties 1/4 p4: the first block, cut at it, lost the opening of the game)
+                if at >= off:
+                    undot = lambda t: re.sub(r"\.+", ".", t)  # (the two readings often differ there: '60...Rf4' for '60.Rf4')
+                    rest = undot("".join(squash(c["block_content"]) for c in blocks if c is not a))
+                    cut = NUMBERED.findall(undot(flat[at - off:]))
+                    aligned = aligned and 2 * sum(m not in rest for m in cut) <= len(cut)
                 if at - off > 0 and aligned and (len(sb) >= 60 or len(extra) <= 2):
                     a["block_content"] = a["block_content"][:idx[at - off]].rstrip()
                     break
@@ -993,6 +1003,11 @@ def infer_start(text, lang, others):
 
 def selfcheck():
     """python make_chessbook_cli.py --check : OCR defects of the text blocks."""
+    block = lambda t: {"block_label": "text", "block_content": t}
+    asked = "Pour l'Italienne : quel est le meilleur coup entre a3 pour conserver la paire de fous, et h3 pour eviter le clouage ? "
+    twice = [block("Ma question. " + asked + "1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 4.0-0 Cf6 5.d3 0-0 6.Cc3 h6 7.Fe3 Fb6 8.Ca4"),
+             block("Laurent : " + asked + "FM : a3 ou h3 n'arrange pas les affaires blanches, il faut surveiller le coup liberateur d5.")]
+    assert "8.Ca4" in dedupe(twice)[0]["block_content"], "a question asked twice is no overrun"
     pawn, knight = chess.Board("4k3/8/4p3/8/8/8/8/4K3 w - - 0 1"), chess.Board("4k3/8/4n3/8/8/8/8/4K3 w - - 0 1")
     read = (pawn, .99, False, True, pawn, (0, 0, 1, 1))
     assert base_kinds(read, (knight, 1.0, None))[0].board_fen() == knight.board_fen()
