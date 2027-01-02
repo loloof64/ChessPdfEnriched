@@ -16,6 +16,8 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 - Moves: a `]` read only by the classic OCR is put back before a move number; `si jamais 3.Rd4 dans ce cas Tb6` and `Tg8 est également possible` are not played (rook against rook endings).
 - A line of a column the main OCR skipped is no longer lost when it overlaps the line above by a pixel.
 - A `)` read twice inside a `[...]` variation no longer ends that variation.
+- A move named in a sentence with a wrong number (`par 18.a3 [19.a3?`) is not played.
+- A numbered White move the main OCR lost between two Black moves is put back from the classic OCR.
 
 ## [0.3.1] - 2027-01-01
 

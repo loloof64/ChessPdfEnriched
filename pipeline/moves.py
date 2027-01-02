@@ -428,6 +428,12 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 and re.search(r"[a-zà-ÿ]\s+$", text[:start]) and re.match(r"\s+(?:et|ou)\s+[a-zà-ÿ]", text[toks[idx + 1][3]:])):
             skip_move = idx + 1  # 'les variantes liées à 10.Dxd8 et de ...': an earlier move cited in a sentence, the line stays where it is
             continue
+        if (kind == "num" and moves and int(val.rstrip(".")) < board.fullmove_number and re.search(r"[a-zà-ÿ]\s+$", text[:start])
+                and [t[0] for t in toks[idx + 1:idx + 5]] == ["move", "open", "num", "move"]
+                and int(toks[idx + 3][1].rstrip(".")) == int(val.rstrip(".")) + 1
+                and toks[idx + 1][1].rstrip("!?+# ") == toks[idx + 4][1].rstrip("!?+# ")):
+            skip_move = idx + 1  # 'par 18.a3!? [19.a3? ...]': named in the sentence with a wrong number, the bracket gives the move itself
+            continue
         implicit = {i for i in implicit if i < len(stack)}  # entries only leave the stack from the top
         if kind == "open" and bare_alt == idx - 1 and idx + 1 < len(toks) and toks[idx + 1][0] != "num":
             comment = True
@@ -757,6 +763,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
 
 
 def selfcheck():
+    r = replay("1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 tu pouvais continuer par 2.a3 [3.a3 d6] 4.d3", lang="en")
+    assert [(m["raw"], m["depth"]) for m in r[-4:]] == [("Bc5", 0), ("a3", 1), ("d6", 1), ("d3", 0)], r
     t = "[14...Tfc8 15.c3 (15.Ce5 Cb6) une attaque. ) 15...cxd4] 15.Te1"
     assert [x[1] for x in tokens(t) if x[0] in ("open", "close")] == ["[", "(", ")", "]"], "a ')' too many inside brackets"
     assert [x[1] for x in tokens("[14...Tfc8 15.c3) 15.Te1") if x[0] == "close"] == [")"]  # a ']' read as ')': it still closes

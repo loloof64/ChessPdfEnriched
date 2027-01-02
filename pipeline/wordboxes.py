@@ -157,6 +157,19 @@ def fill_replies(blocks, lines, tokens):
                 if (p[0], q[0], n[1], m[0]) == ("num", "move", num[1], "move") and p[1] == f"{int(num[1][:-1]) - 1}." and bare(m[1]) == bare(move[1]):
                     b["block_content"] = b["block_content"][:n[2]] + reply[1] + " " + b["block_content"][n[2]:]
                     break
+        # the other way round, a numbered White move lost between two Black moves ('60.Rf4 Cf6 / Cg8 62.Re6': '61.Rf5' lost, a cell of a
+        # column read as a table): same proof, the classic OCR reads it there, between the same two moves
+        for prior, num, white, black, after in zip(seen, seen[1:], seen[2:], seen[3:], seen[4:]):
+            if [t[0] for t in (prior, num, white, black, after)] != ["move", "num", "move", "move", "num"] or num[1].endswith("...") \
+                    or after[1].endswith("...") or int(after[1].rstrip(".")) != int(num[1].rstrip(".")) + 1:
+                continue
+            mine = moves_of(b["block_content"])
+            if any(x[1] == num[1] for x in mine):
+                continue  # only a number the block does not have at all: both captures of '12.Cxe4 Dxe4' may read alike, and the classic OCR misreads
+            for p, m, n in zip(mine, mine[1:], mine[2:]):
+                if (p[0], m[0], n[1]) == ("move", "move", after[1]) and (bare(p[1]), bare(m[1])) == (bare(prior[1]), bare(black[1])):
+                    b["block_content"] = b["block_content"][:m[2]] + num[1] + white[1] + " " + b["block_content"][m[2]:]
+                    break
     return blocks
 
 
@@ -437,6 +450,15 @@ def selfcheck():
     line = lambda y, t: {"pieces": [(t, [0.0, y, 290.0, y + 24.0])]}
     add_orphans(tight, [line(100.0, "13.Fe3 prendre pour"), line(123.0, "attaquer en e4 ! Td8?!")], lambda t: t.startswith("13."))
     assert len(tight) == 2, tight
+    # a numbered White move lost between two Black moves is put back ('61.Rf5', AnalyseParties 2/6 p3)
+    from moves import tokens
+    lost = [{"block_label": "text", "block_bbox": [0, 0, 100, 100], "block_content": "60.Rf4 Cf6 Cg8 62.Re6"}]
+    fill_replies(lost, [{"pieces": [("60.Rf4 Cf6 61.Rf5 Cg8 62.Re6", [1, 1, 90, 10])]}], tokens)
+    assert lost[0]["block_content"] == "60.Rf4 Cf6 61.Rf5 Cg8 62.Re6", lost
+    whole = "11.Fxf6 Cxe4 12.Cxe4 Dxe4 13.Fxe7"
+    there = [{"block_label": "text", "block_bbox": [0, 0, 100, 100], "block_content": whole}]
+    fill_replies(there, [{"pieces": [(whole, [1, 1, 90, 10])]}], tokens)
+    assert there[0]["block_content"] == whole, there  # both captures read alike: nothing to add
     print("wordboxes self-check ok")
 
 
