@@ -3,6 +3,7 @@
 - Laurent a demandé de consigner le reste pour plus tard. Illégaux bibliothèque -> code actuel (essai, non installé) : Set2/1 4->0 (installable), Set2/4 24->14, Set2/6 12->11, Set1/3 19->18 ; inchangés : Set2/7 16, Set2/3 9, Set1/10 8, Set1/6 7, Set1/5 4, Set1/4 3, Set1/11 1.
 - Variantes imbriquées sur 4-5 niveaux : commencer par Set2/7 p6. Set1/3 avait été validé par Laurent malgré ses illégaux : à élucider.
 - Set2/7 p6 examinée : 15 des 16 rouges viennent du PDF abîmé (zone blanche en bas de la 1re colonne : « ] 29...Tg8 » et « 30.Tf2 » effacés), pas de l'imbrication ; avec le texte rétabli à la main, 0 illégal. Le 16e (liste « (15...Cxcd7, 24.Tg2, 27.Rf2) » jouée comme variante) est corrigé dans `moves.py` (pas de passe complète, livre non régénéré). Avant de toucher l'analyse sur les autres livres, regarder l'image de la page.
+- Set2/4 : 14 -> 0 rouges au test (diagrammes tous concordants). 4 causes corrigées dans `moves.py` (« cxd4FM » collé, « Voir commentaires sous variante 12...Fd7 » joué, « ] » ignoré après une « ( » jamais fermée, « ] » perdu). Comparaison texte seul sur 863 pages en cache : 10 mieux, 0 pire. Pas de passe complète ; livre non installé.
 
 # 1 janv. 2027 : bibliothèque déplacée
 - Les 119 livres de Fabrice sont dans `~/Documents/Echecs/chessbooks/De_Fabrice/` (même arborescence) ; `regen_all.sh` y écrit.

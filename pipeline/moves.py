@@ -209,6 +209,7 @@ def tokens(text, lang="fr"):
     text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
     text = text.replace(".….", "...")  # '1.….Cf6': the classic OCR's writing of '1...Cf6'; same length
     text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
+    text = re.sub(r"(?<=[a-h][1-8])FM\b", "  ", text)  # 'cxd4FM: ...': the coach's initials glued to the move; same length
     # the '(#)' / '{#}' mark of an exercise, its brackets often mixed up by the OCR ('(#}'): no parenthesis opens there; same length
     text = re.sub(r"[({]\s*#\s*[)}]", lambda m: " " * len(m[0]), text)
     text = re.sub(r"\(\s*[Dd]iagramme\s*\)", lambda m: " " * len(m[0]), text)  # '(Diagramme)' in place of a picture: no parenthesis either
@@ -226,6 +227,8 @@ def tokens(text, lang="fr"):
     plan += [m.span(1) for m in re.finditer(rf"([{p}]x?[a-h][1-8]) est (?:également|aussi) possible", text)]
     cited = r"\d{1,2}\.(?:\.\.)?\s?[^\s,;()\[\]]{2,8}"  # '(15...Cxcd7, 24.Tg2, 27.Rf2)': earlier moves listed with commas, never a variation
     plan += [m.span() for m in re.finditer(rf"\(\s*{cited}(?:\s*,\s*{cited})+\s*\)", text)]
+    # 'Voir commentaires 12.h3 et sous variante 12...Fd7': pointers to another part of the page, not moves
+    plan += [m.span(1) for m in re.finditer(rf"\b(?:[Vv]oir (?:les )?commentaires?(?: sous[- ]variante)?|sous[- ]variante) (\d{{1,2}}\.(?:\.\.)?\s?[{p}]?x?[a-h][1-8])", text)]
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -550,7 +553,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                 # '20...Dxf3? 21.Txh5 ) 11...Cd4' with the final ']' lost: the number says Black at move 11, the line is at White's 21st, and
                 # an enclosing line is exactly there: that line goes on (even when the move would be legal here for the other side)
                 n, black = int(toks[idx - 1][1].rstrip(".")), toks[idx - 1][1].endswith("...")
-                if black != (board.turn == chess.BLACK) and n < board.fullmove_number and _legal(board, val, table):
+                # (the same with White's number, when no later bracket ever closes this one)
+                if (black != (board.turn == chess.BLACK) or not _close_ahead(toks, idx)) and n < board.fullmove_number and _legal(board, val, table):
                     for lvl in range(len(stack) - 1, -1, -1):
                         ob, obl, od = stack[lvl]
                         if (ob.fullmove_number, ob.turn == chess.BLACK) == (n, black) and _legal(ob, val, table):
@@ -693,11 +697,12 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
             if not run_ok.get(idx):
                 # a bare Black reply must be followed by the number of a White move ('Cg4' in a sentence, then '13...b6', is prose)
                 # (the next number of this line: what lies inside brackets is skipped)
-                depth, nxt, mention = 0, None, None  # (indices into toks)
+                depth, brackets, nxt, mention = 0, 0, None, None  # (indices into toks)
                 for k in range(idx + 1, len(toks)):
                     t = toks[k]
                     depth += (t[0] == "open") - (t[0] == "close")
-                    if depth < 0:
+                    brackets += (t[1] == "[") - (t[1] == "]")
+                    if depth < 0 or brackets < 0:  # (a ']' ends the line even when a '(' inside was never closed)
                         break
                     if t[0] == "num" and depth == 0:
                         if t[1].endswith("...") and int(t[1].rstrip(".")) == board.fullmove_number and mention is None:
@@ -745,6 +750,12 @@ def selfcheck():
     ok = lambda t: [m["san"] for m in replay(t) if m["ok"]]
     r = replay("1.e4 e5 2.Cf3 Cc6 Déjà vu (1...e5, 2.Cf3). 3.Fb5")  # a list of earlier moves, separated by commas: mentions, not a variation
     assert [m["san"] for m in r] == "e4 e5 Nf3 Nc6 Bb5".split() and all(m["ok"] for m in r), r
+    assert ok("1.e4 d5 2.exd5FM : bon. 2...Dxd5") == ["e4", "d5", "exd5", "Qxd5"]  # the coach's initials glued to the move
+    assert ok("1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 Voir commentaires sous variante 2...d6 4.Fa4")[-2:] == ["a6", "Ba4"]  # a pointer, not a move
+    r = replay("1.e4 e5 2.Cf3 [2.Cc3 Cf6 3.g3 ± Cc6 (3...d6 4.Fg2 Après le roque (Fou bien placé et jeu agréable). 4.Fg2] 2...Cc6")
+    assert all(m["ok"] for m in r) and [m["san"] for m in r].count("Nc6") == 2, r  # a '(' never closed inside a '['
+    r = replay("1.e4 e5 2.Cf3 Cc6 [2...d6 3.d4 Cf6 4.Cc3 Cbd7 Fin du commentaire. Conseils 3.h3 a6")  # the ']' is lost
+    assert [(m["san"], m["depth"]) for m in r][-2:] == [("h3", 0), ("a6", 0)], r
     assert ok("1.e4 Avec le plan de jouer d5 bientôt. e5 2.Cf3") == ["e4", "e5", "Nf3"]
     assert [t[1] for t in tokens("[1.d4=110. Nf3") if t[0] == "close"] == ["]"]  # ']' read as a '1' before the move number
     assert ok("1.e4 1.….c5") == ["e4", "c5"]
