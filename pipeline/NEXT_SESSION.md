@@ -729,3 +729,4 @@ Dépendances non déclarées dans `pyproject.toml` (venues avec paddleocr) : num
 - Set2/6 : 1 rouge, erreur du livre (p2 « 17.Fxd3 d5 Te8 »). Causes corrigées : coup cité avec un mauvais numéro, coup blanc perdu dans une colonne lue en tableau. Restent : Set1/6, Set1/4, Set1/11.
 - Set1/6 : 0 rouge (idées enchaînées « Dd8 ou Dc7 suivi... » jouées à tort ; « ; » après une variante sans crochets). Restent : Set1/4, Set1/11.
 - Set1/4 : 0 rouge (question répétée prise pour un doublon ; « ∓] » lu « 1 »). Reste : Set1/11.
+- Set1/11 : 0 rouge (« le coup Rb8 suffisait » joué à tort). Les deux dossiers sont faits ; prochaine étape : passe complète (demander avant). L'anglais seulement si son résultat est correct.

@@ -239,6 +239,8 @@ def tokens(text, lang="fr"):
     # 'Dd8 ou Dc7 suivi Cxe2 puis Fb5': moves without number chained by words are ideas weighed in a sentence, not moves played
     bare = rf"[{p}][a-h]?x?[a-h][1-8]\+?(?![A-Za-z0-9])"
     plan += [m.span() for m in re.finditer(rf"(?<![0-9A-Za-z.\-])(?<!\d\. ){bare}(?:\s+(?:ou(?: m[eê]me)?|suivie?(?: de)?|puis)\s+{bare})+", text)]
+    # 'Dommage le coup Rb8 suffisait pour égaliser': a move without number spoken about, not played
+    plan += [m.span(1) for m in re.finditer(rf"\b[Ll]e coup ({bare})(?=\s+[a-zà-ÿ])", text)]
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -769,6 +771,7 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
 
 
 def selfcheck():
+    assert [x[1] for x in tokens("57.Rc6 Dommage le coup Rb8 suffisait. e5? 58.Cd6") if x[0] == "move"] == ["Rc6", "e5?", "Cd6"]
     assert [x[1] for x in tokens("[13...Cc6 14.d5 Ce5114.Cc2") if x[0] in ("close", "num")] == ["13...", "14.", "]", "14."], "']' read as a '1'"
     t = "gain de qualite : Dd8 ou Dc7 suivi Cxe2 puis Fb5. Cxd1 [17...Dc7 18.Dd2]"
     assert [x[1] for x in tokens(t) if x[0] == "move"] == ["Cxd1", "Dc7", "Dd2"], "moves weighed in a sentence"

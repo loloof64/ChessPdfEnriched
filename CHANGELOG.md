@@ -22,6 +22,7 @@ commit, then push the tag `X.Y.Z`. The release workflow publishes that section's
 - A `;` inside a variation also ends the unbracketed alternatives still open in it.
 - A sentence the author repeats no longer cuts the first paragraph holding it (the opening of a game was lost).
 - `∓]` read as a single `1` before a move number closes the variation.
+- A move without number spoken about (`le coup Rb8 suffisait`) is not played.
 
 ## [0.3.1] - 2027-01-01
 
