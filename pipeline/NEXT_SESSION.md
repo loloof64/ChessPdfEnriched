@@ -727,3 +727,4 @@ Dépendances non déclarées dans `pyproject.toml` (venues avec paddleocr) : num
 - Restent des rouges : Set1/3 (18), Set2/6 (11), Set1/6 (7), Set1/4 (3), Set1/11 (1).
 - Set1/3 : 0 rouge. Deux causes : une ligne écartée par `add_orphans` (1 px de chevauchement avec la précédente), et une ')' en trop dans un crochet. Restent : Set2/6, Set1/6, Set1/4, Set1/11.
 - Set2/6 : 1 rouge, erreur du livre (p2 « 17.Fxd3 d5 Te8 »). Causes corrigées : coup cité avec un mauvais numéro, coup blanc perdu dans une colonne lue en tableau. Restent : Set1/6, Set1/4, Set1/11.
+- Set1/6 : 0 rouge (idées enchaînées « Dd8 ou Dc7 suivi... » jouées à tort ; « ; » après une variante sans crochets). Restent : Set1/4, Set1/11.

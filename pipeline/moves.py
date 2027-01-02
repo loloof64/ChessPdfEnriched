@@ -235,6 +235,9 @@ def tokens(text, lang="fr"):
     plan += [m.span() for m in re.finditer(rf"\(\s*{cited}(?:\s*,\s*{cited})+\s*\)", text)]
     # 'Voir commentaires 12.h3 et sous variante 12...Fd7': pointers to another part of the page, not moves
     plan += [m.span(1) for m in re.finditer(rf"\b(?:[Vv]oir (?:les )?commentaires?(?: sous[- ]variante)?|sous[- ]variante) (\d{{1,2}}\.(?:\.\.)?\s?[{p}]?x?[a-h][1-8])", text)]
+    # 'Dd8 ou Dc7 suivi Cxe2 puis Fb5': moves without number chained by words are ideas weighed in a sentence, not moves played
+    bare = rf"[{p}][a-h]?x?[a-h][1-8]\+?(?![A-Za-z0-9])"
+    plan += [m.span() for m in re.finditer(rf"(?<![0-9A-Za-z.\-])(?<!\d\. ){bare}(?:\s+(?:ou(?: m[eê]me)?|suivie?(?: de)?|puis)\s+{bare})+", text)]
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -517,6 +520,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
         elif kind == "open" and not (bare_alt == idx - 1 and idx + 1 < len(toks) and toks[idx + 1][0] != "num"):  # (see the implicit alternative)
             stack.append((board, before_last, dead)); board = (before_last or board).copy(); dead = False; branch = board.copy()
         elif kind == "semi" and stack:  # sibling variation: restart from the same branch point
+            while len(stack) > 1 and len(stack) - 1 in implicit:  # the ';' ends the unbracketed alternatives still open inside the bracket
+                stack.pop()
             board = stack[-1][1].copy() if stack[-1][1] else board; dead = False
         elif kind == "close" and stack:
             closed = (board.copy(), idx)
@@ -763,6 +768,9 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
 
 
 def selfcheck():
+    t = "gain de qualite : Dd8 ou Dc7 suivi Cxe2 puis Fb5. Cxd1 [17...Dc7 18.Dd2]"
+    assert [x[1] for x in tokens(t) if x[0] == "move"] == ["Cxd1", "Dc7", "Dd2"], "moves weighed in a sentence"
+    assert [x[1] for x in tokens("12.Fd2 suivi de Fc3") if x[0] == "move"] == ["Fd2", "Fc3"]  # (the numbered one stays)
     r = replay("1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 tu pouvais continuer par 2.a3 [3.a3 d6] 4.d3", lang="en")
     assert [(m["raw"], m["depth"]) for m in r[-4:]] == [("Bc5", 0), ("a3", 1), ("d6", 1), ("d3", 0)], r
     t = "[14...Tfc8 15.c3 (15.Ce5 Cb6) une attaque. ) 15...cxd4] 15.Te1"
