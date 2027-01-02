@@ -285,7 +285,8 @@ def add_orphans(blocks, lines, has_moves):
         x1, y1 = max(c[2] for c in chars), max(c[3] for c in chars)
         # a line right under an orphan line, in its column, goes on the same paragraph: a reply without number ('Txf2' alone under '... 14.Rh1',
         # 'hxg6' inside the prose of '1.Cg6+! Le Cavalier / devient ouvre boite. hxg6 Maintenant que') would be lost otherwise
-        follows = last and 0 <= y0 - last[3] < (last[3] - last[1]) and x0 < last[2] and x1 > last[0]
+        # (the boxes of two lines often overlap by a pixel or two)
+        follows = last and -(last[3] - last[1]) / 4 <= y0 - last[3] < (last[3] - last[1]) and x0 < last[2] and x1 > last[0]
         if not (has_moves(text) or follows):
             continue
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -431,6 +432,11 @@ def selfcheck():
     noisy = coords("87654321", "ab") + [{"pieces": [("8", [150.0, 335.0, 160.0, 345.0])]}]  # an 8 at the bottom edge is a misread file, not a rank
     assert coordinate_flip(noisy, box) is False
     assert coordinate_flip(coords("12345678", "hgfedcba"), [500, 500, 800, 800]) is None  # coordinates of another figure
+    # a following line whose box overlaps the one above by a pixel is still the same paragraph ('... en e4 ! Td8?!', AnalyseParties 3 p6)
+    tight = []
+    line = lambda y, t: {"pieces": [(t, [0.0, y, 290.0, y + 24.0])]}
+    add_orphans(tight, [line(100.0, "13.Fe3 prendre pour"), line(123.0, "attaquer en e4 ! Td8?!")], lambda t: t.startswith("13."))
+    assert len(tight) == 2, tight
     print("wordboxes self-check ok")
 
 

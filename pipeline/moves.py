@@ -266,6 +266,16 @@ def tokens(text, lang="fr"):
             opened.pop()
     # a '(' never closed that opens a sentence ('(Question sur la théorie ...') is no variation: left in, the whole rest of the page would be one
     unclosed = {i for i in opened if i + 1 < len(out) and out[i + 1][0] == "prose" and out[i + 1][3] - out[i + 1][2] >= 30}
+    # a ')' that meets an open '[' whose own ']' still comes is a parenthesis too many ('(15.Ce5 Cb6!?) Pour ... minorité. ) 15...cxd4 ...]',
+    # printed once, read twice by the OCR): left in, it would end the bracketed variation there
+    opened = []
+    for i, t in enumerate(out):
+        if t[0] == "open":
+            opened.append(t[1])
+        elif t[1] == ")" and opened[-1:] == ["["] and next((u[1] for u in out[i + 1:] if u[1] in ("[", "]")), None) == "]":
+            unclosed.add(i)
+        elif t[0] == "close" and opened:
+            opened.pop()
     return [t for i, t in enumerate(out) if i not in unclosed]
 
 
@@ -747,6 +757,9 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
 
 
 def selfcheck():
+    t = "[14...Tfc8 15.c3 (15.Ce5 Cb6) une attaque. ) 15...cxd4] 15.Te1"
+    assert [x[1] for x in tokens(t) if x[0] in ("open", "close")] == ["[", "(", ")", "]"], "a ')' too many inside brackets"
+    assert [x[1] for x in tokens("[14...Tfc8 15.c3) 15.Te1") if x[0] == "close"] == [")"]  # a ']' read as ')': it still closes
     """python moves.py --check : OCR glitches seen in real books."""
     assert [(m["san"], m["ok"]) for m in replay("1.e4 Si 1..c5 2.Cf3")] == [("e4", True), ("c5", True), ("Nf3", True)]
     r = replay("1.e4 e5 2.Cf3 Les Blancs ont préféré 2.Fc4. La case d5. 2...Cc6")  # a numbered move ending a sentence: an alternative, the line goes on

@@ -725,3 +725,4 @@ Dépendances non déclarées dans `pyproject.toml` (venues avec paddleocr) : num
 - Laurent : les grands encadrés jaunes (titres, « Méthodes », « Conseils ») sont des repères, aucun coup à jouer (`flag_boxes`). Les petites étiquettes jaunes sous les diagrammes restent jouables.
 - Au test, 0 rouge : Set1/5, Set2/1, Set2/2, Set2/7 (nouveau PDF intact fourni par Laurent). Installés et commités. Pas de passe complète.
 - Restent des rouges : Set1/3 (18), Set2/6 (11), Set1/6 (7), Set1/4 (3), Set1/11 (1).
+- Set1/3 : 0 rouge. Deux causes : une ligne écartée par `add_orphans` (1 px de chevauchement avec la précédente), et une ')' en trop dans un crochet. Restent : Set2/6, Set1/6, Set1/4, Set1/11.
