@@ -209,7 +209,8 @@ def tokens(text, lang="fr"):
     text = re.sub(rf"\b((?:(?<=\d\.)|(?!(?:Tel|Del)\b))[{p}][a-h]?x?[a-h])l(?![A-Za-zà-ÿ])", r"\g<1>1", text)  # the OCR reads the digit 1 as the letter l ('Tael'); same length
     text = text.replace(".….", "...")  # '1.….Cf6': the classic OCR's writing of '1...Cf6'; same length
     text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
-    text = re.sub(r"(?<=[a-h][1-8])FM\b", "  ", text)  # 'cxd4FM: ...': the coach's initials glued to the move; same length
+    text = re.sub(r"(?<=[a-h][1-8]|-0)FM\b", "  ", text)  # 'cxd4FM: ...': the coach's initials glued to the move; same length
+    text = re.sub(r"0\s?-\s?0\s?-(?=\s*(?:0-1|1-0))", lambda m: " " * len(m[0]), text)  # '0- 0- 0-1': debris before the result, not a castle; same length
     # the '(#)' / '{#}' mark of an exercise, its brackets often mixed up by the OCR ('(#}'): no parenthesis opens there; same length
     text = re.sub(r"[({]\s*#\s*[)}]", lambda m: " " * len(m[0]), text)
     text = re.sub(r"\(\s*[Dd]iagramme\s*\)", lambda m: " " * len(m[0]), text)  # '(Diagramme)' in place of a picture: no parenthesis either
@@ -751,6 +752,8 @@ def selfcheck():
     r = replay("1.e4 e5 2.Cf3 Cc6 Déjà vu (1...e5, 2.Cf3). 3.Fb5")  # a list of earlier moves, separated by commas: mentions, not a variation
     assert [m["san"] for m in r] == "e4 e5 Nf3 Nc6 Bb5".split() and all(m["ok"] for m in r), r
     assert ok("1.e4 d5 2.exd5FM : bon. 2...Dxd5") == ["e4", "d5", "exd5", "Qxd5"]  # the coach's initials glued to the move
+    assert [m["san"] for m in replay("1.d4 d5 2.Cc3 Cc6 3.Ff4 Ff5 4.Dd2 Dd7 5.0-0-0FM : attention")][-1] == "O-O-O"
+    assert all(m["ok"] for m in replay("1.e4 e5 2.Cf3 Cc6 0- 0- 0-1"))  # the OCR's debris before the result: not a castle
     assert ok("1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 Voir commentaires sous variante 2...d6 4.Fa4")[-2:] == ["a6", "Ba4"]  # a pointer, not a move
     r = replay("1.e4 e5 2.Cf3 [2.Cc3 Cf6 3.g3 ± Cc6 (3...d6 4.Fg2 Après le roque (Fou bien placé et jeu agréable). 4.Fg2] 2...Cc6")
     assert all(m["ok"] for m in r) and [m["san"] for m in r].count("Nc6") == 2, r  # a '(' never closed inside a '['

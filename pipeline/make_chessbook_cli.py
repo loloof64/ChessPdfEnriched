@@ -242,8 +242,9 @@ def dedupe(blocks):
     the start of any later block's text it contains (otherwise those moves are read twice). The comparison ignores ALL whitespace
     ('42.Txc3' and '42. Txc3' are the same text), and tolerates a few OCR typos in the first words of the repeated text. Idempotent."""
     squash = lambda t: re.sub(r"\s+", "", t)
-    for b in blocks:  # the OCR sometimes takes the last line of a column for a footer: a footer holding a numbered move ('27...Cd7') is text
-        if b["block_label"] == "footer" and re.search(r"\b\d{1,3}\s*\.{1,3}\s*(?:[RDTFC][a-h1-8x]|[a-h][1-8]|0-0|O-O)", b["block_content"]):
+    # the OCR sometimes takes the last lines of a column for a footer or a footnote: one holding a numbered move ('27...Cd7'), or opening on a move ('Cbd7? Ce coup ...'), is text
+    for b in blocks:
+        if b["block_label"] in ("footer", "vision_footnote") and re.search(r"\b\d{1,3}\s*\.{1,3}\s*(?:[RDTFC][a-h1-8x]|[a-h][1-8]|0-0|O-O)|^\s*(?:[RDTFC][a-h1-8]?x?[a-h][1-8]|(?:[a-h]x)?[a-h][1-8])[!?+#]+\s", b["block_content"]):
             b["block_label"] = "text"
     for b in blocks:  # the OCR sometimes returns a text block as an HTML table: plain text, or its repeated text is not recognised
         if b["block_label"] in KEEP and "<t" in b["block_content"]:
@@ -994,6 +995,8 @@ def selfcheck():
     draw.ellipse((270, 20, 282, 32), fill=0)
     assert framed(pic).size == (211, 211) and framed(Image.new("L", (290, 240), 255)) is None
     mk = lambda t: {"block_label": "text", "block_bbox": [0, 0, 1, 1], "block_content": t}
+    note = {**mk("Cbd7? Ce coup ne correspond pas aux exigences de la position."), "block_label": "vision_footnote"}
+    assert dedupe([note])[0]["block_label"] == "text"  # the last paragraph of a column, opening on a move, taken for a footnote
     a = mk("13...Cd8 Le Cavalier. 14.a4! Poursoit le plan de clarification à l'aile dame. 14...Tb8 [14...bxa4 15.Fxa4+- La case c4.] 15.axb5 Ouvre la colonne a. 15...axb5")
     b = mk("Poursuit le plan de clarification à l'aile dame. 14...Tb8 [ 14...bxa4 15.Fxa4+- La case c4.] 15.axb5 Ouvre la colonne a. 15...axb5 Les Blancs dominent.")
     dedupe([a, b])  # the repeated passage has OCR typos in its first words: the start of the next block is not found as is
