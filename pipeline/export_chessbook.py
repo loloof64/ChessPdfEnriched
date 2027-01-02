@@ -27,8 +27,9 @@ def column_order(blocks):
 
 
 def joined_text(blocks):
-    """The page text moves are read from: block texts in reading order, one space apart."""
-    return " ".join(b["block_content"] for b in text_blocks(blocks))
+    """The page text moves are read from: block texts in reading order, one space apart. A 'reference' block (a summary box) is blanked:
+    same length, so that the offsets of the other blocks hold."""
+    return " ".join(" " * len(b["block_content"]) if b.get("reference") else b["block_content"] for b in text_blocks(blocks))
 
 
 def page_data(no, blocks, png, moves):

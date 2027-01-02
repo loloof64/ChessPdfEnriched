@@ -237,6 +237,21 @@ class Ocr:
         return blocks
 
 
+def flag_boxes(blocks, page):
+    """Marks the text printed in a wide yellow box: the author's summaries (titles, 'Methodes...', 'Conseils'). The moves they name are
+    landmarks: the text is shown, no move of it is played. A small yellow label (under a diagram: the moves to play from it) stays text."""
+    r, g, bl = (np.asarray(page.convert("RGB"))[..., i] for i in range(3))
+    yellow = ((r > 200) & (g > 200) & (bl < 100)).astype(np.uint8)
+    _, ids, stats, _ = cv2.connectedComponentsWithStats(yellow)
+    wide = stats[:, cv2.CC_STAT_WIDTH] > .5 * yellow.shape[1]
+    wide[0] = False  # the background
+    for b in blocks:
+        x0, y0, x1, y1 = (int(v) for v in b["block_bbox"])
+        inside = wide[ids[y0:y1, x0:x1]]
+        if inside.size and inside.mean() > .4:
+            b["reference"] = True
+
+
 def dedupe(blocks):
     """The OCR sometimes runs past its box and repeats the text of the NEXT blocks at the end of a block: cut each block at
     the start of any later block's text it contains (otherwise those moves are read twice). The comparison ignores ALL whitespace
@@ -995,6 +1010,15 @@ def selfcheck():
     draw.ellipse((270, 20, 282, 32), fill=0)
     assert framed(pic).size == (211, 211) and framed(Image.new("L", (290, 240), 255)) is None
     mk = lambda t: {"block_label": "text", "block_bbox": [0, 0, 1, 1], "block_content": t}
+    pic = Image.new("RGB", (100, 100), "white")
+    pic.paste((255, 255, 0), (0, 0, 100, 40))  # a yellow summary box on top of the page
+    boxed = [{**mk("15.Tc1 Dd7"), "block_bbox": [5, 5, 95, 35]}, {**mk("1.e4 e5"), "block_bbox": [5, 60, 95, 90]}]
+    flag_boxes(boxed, pic)
+    assert joined_text(boxed) == " " * 10 + " 1.e4 e5", joined_text(boxed)  # its moves are not read, the offsets stay
+    pic.paste((255, 255, 0), (5, 60, 35, 90))  # a small yellow label under a diagram: its moves are the ones to play
+    label = [{**mk("1. d5"), "block_bbox": [8, 63, 32, 87]}]
+    flag_boxes(label, pic)
+    assert joined_text(label) == "1. d5", joined_text(label)
     note = {**mk("Cbd7? Ce coup ne correspond pas aux exigences de la position."), "block_label": "vision_footnote"}
     assert dedupe([note])[0]["block_label"] == "text"  # the last paragraph of a column, opening on a move, taken for a footnote
     a = mk("13...Cd8 Le Cavalier. 14.a4! Poursoit le plan de clarification à l'aile dame. 14...Tb8 [14...bxa4 15.Fxa4+- La case c4.] 15.axb5 Ouvre la colonne a. 15...axb5")
@@ -1137,6 +1161,7 @@ def main():
             fill_replies(blocks[n], lines, lambda t: tokens(t, a.lang))
             fill_letters(blocks[n], lines, lambda t: tokens(t, a.lang))
         blocks[n] = dedupe(column_order(blocks[n]))
+        flag_boxes(blocks[n], Image.open(pngs[n]))
 
     # moves: pages whose text starts at move 1 first, the others from a position of another page's game
     texts = {n: joined_text(blocks[n]) for n in pages}

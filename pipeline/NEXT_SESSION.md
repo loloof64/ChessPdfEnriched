@@ -720,3 +720,8 @@ Dépendances non déclarées dans `pyproject.toml` (venues avec paddleocr) : num
 - Trait des diagrammes : `trait.py`, rond à côté du plateau (hors du cadre OCR : cherché sur la page entière) ; EN HAUT (rang 1) = Blancs, EN BAS (rang 8) = Noirs, creux/plein
   sans importance (anneau fin et pâle). Validé 17/17 sur les diagrammes dont le trait est donné par la partie. La partie prime ; le rond sert pour les autres
   (`side_source`: game | dot). Le lecteur affiche « Trait aux Blancs/Noirs » sous l'échiquier.
+
+## 2 janv. 2027 : encadrés jaunes
+- Laurent : les grands encadrés jaunes (titres, « Méthodes », « Conseils ») sont des repères, aucun coup à jouer (`flag_boxes`). Les petites étiquettes jaunes sous les diagrammes restent jouables.
+- Au test, 0 rouge : Set1/5, Set2/1, Set2/2, Set2/7 (nouveau PDF intact fourni par Laurent). Installés et commités. Pas de passe complète.
+- Restent des rouges : Set1/3 (18), Set2/6 (11), Set1/6 (7), Set1/4 (3), Set1/11 (1).
