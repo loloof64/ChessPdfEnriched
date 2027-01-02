@@ -123,9 +123,13 @@ def _repair(board, san, toks, idx, table, look=12):
     one edit away and after which the next moves stay legal (at least 2, and clearly the best: a missing letter beats a wrong one,
     anything else tied gives up). Returns None when there is no such move."""
     head, found = san.rstrip("+#!?"), []
+    cap = re.match(r"([a-h])x([a-h])", head)
+    least = 0 if cap and abs(ord(cap[1]) - ord(cap[2])) != 1 else 2  # 'axf3': no pawn does that, so surely misread: nothing needs to follow
     for mv in board.legal_moves:
+        if not least and board.piece_type_at(mv.from_square) != chess.PAWN:  # ('axf3' is a pawn's capture, not a piece's)
+            continue
         kind = _edit(head, board.san(mv).rstrip("+#"))
-        if kind and (score := _run_length(board, mv, toks, idx, table, look, True)) >= (1 if kind == 1 else 2):  # (a dropped letter is a stronger sign: the end of a variation leaves one move)
+        if kind and (score := _run_length(board, mv, toks, idx, table, look, True)) >= (1 if kind == 1 else least):  # (a dropped letter is a stronger sign: the end of a variation leaves one move)
             found.append(((score, kind == 1), mv))
     if not found:
         return None
@@ -211,6 +215,7 @@ def tokens(text, lang="fr"):
     text = re.sub(r"(?<=[=+\-‡±∓])1(?=\d\d\s*\.)", "]", text)  # 'bxc6=130.Rd7' for 'bxc6= ] 30...Rd7': the OCR reads the ']' as a 1; same length
     text = re.sub(r"(?<=[a-h][1-8]|-0)FM\b", "  ", text)  # 'cxd4FM: ...': the coach's initials glued to the move; same length
     text = re.sub(r"0\s?-\s?0\s?-(?=\s*(?:0-1|1-0))", lambda m: " " * len(m[0]), text)  # '0- 0- 0-1': debris before the result, not a castle; same length
+    text = re.sub(r"(?<=[a-h][1-8])1(?=\?)", "!", text)  # 'Tc11?' for 'Tc1!?': no rank 11; same length
     # the '(#)' / '{#}' mark of an exercise, its brackets often mixed up by the OCR ('(#}'): no parenthesis opens there; same length
     text = re.sub(r"[({]\s*#\s*[)}]", lambda m: " " * len(m[0]), text)
     text = re.sub(r"\(\s*[Dd]iagramme\s*\)", lambda m: " " * len(m[0]), text)  # '(Diagramme)' in place of a picture: no parenthesis either
@@ -536,13 +541,14 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                         pass
             # ... or when it opens a sentence after a comment ('... à la situation. f5 Un coup actif. 15.De3'): Black's move is the only one
             # missing before the next White move
+            opens = False
             if (not alt and board.turn == chess.BLACK and re.search(r"[.!?]\s*$", text[:start]) and re.match(r"\s+[A-ZÀ-Ý]", text[end:])
                     and _legal(board, val, table)):
-                nxt = next(((t, u) for t, u in zip(toks[idx + 1:], toks[idx + 2:]) if t[0] not in ("prose", "move")), None)  # (squares and moves mentioned in the comment do not count)
+                nxt = next(((t, u) for t, u in zip(toks[idx + 1:], toks[idx + 2:]) if t[0] not in ("prose", "move", "cite") and t[1] != f"{board.fullmove_number}..."), None)  # (squares and moves mentioned in the comment do not count, '15...De7' included)
                 if nxt and nxt[0][0] == "num" and nxt[0][1] == f"{board.fullmove_number + 1}.":
                     after = board.copy()
                     after.push_san(to_san(val, table))
-                    alt = _legal(after, nxt[1][1], table)
+                    alt = opens = _legal(after, nxt[1][1], table)
             if dead or not (run_ok.get(idx) or (plausible_lone(val, pieces) and board.turn == chess.BLACK) or alt):
                 continue
             if board.turn == chess.BLACK and idx > 0 and toks[idx - 1][0] == "prose" and toks[idx + 1:idx + 2] and toks[idx + 1][0] != "num":
@@ -680,7 +686,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     mv = board.parse_san(same["san"])
             if mv is None and any(m["ok"] and m["depth"] == len(stack) and m["raw"].rstrip("!?+#") == val.rstrip("!?+#") for m in moves[-6:]):
                 continue  # the book mentions again a move it has just given ('3.Rf4 serait une erreur ... 3.Rf4??'): not an illegal move
-            if re.search(r"[a-zà-ÿ]\s+$", text[:start]) and re.match(r"\s+[a-zà-ÿ]{2,}\b", text[end:]) and (
+            said = toks[idx - 1][2] if idx > 0 and toks[idx - 1][0] == "num" else start  # ('que 21. Ca5 par exemple': the number may stand apart)
+            if re.search(r"[a-zà-ÿ]\s+$", text[:said]) and re.match(r"\s+[a-zà-ÿ]{2,}\b", text[end:]) and (
                     mv is None or idx > 0 and toks[idx - 1][0] == "num" and int(toks[idx - 1][1].rstrip(".")) != board.fullmove_number):
                 continue  # 'les variantes liées à 10.Dxd8 et de ...': a move cited in a sentence, neither played nor an illegal one
             if mv is None:
@@ -706,6 +713,8 @@ def replay(text, start=None, lang="fr", anchors=(), own=0, toks=None, prev=None,
                     if depth < 0 or brackets < 0:  # (a ']' ends the line even when a '(' inside was never closed)
                         break
                     if t[0] == "num" and depth == 0:
+                        if opens and t[1] == f"{board.fullmove_number}..." and re.search(r"[a-zà-ÿ]\s+$", text[:t[2]]):
+                            continue  # 'Ch4 FM : ... en jouant 15...De7.': named in the comment on the bare move, not another reading of it
                         if t[1].endswith("...") and int(t[1].rstrip(".")) == board.fullmove_number and mention is None:
                             mention = k  # maybe a mention of another Black move at this very number ('... contrairement à 12...e5.'), maybe the real move
                             continue
@@ -754,6 +763,10 @@ def selfcheck():
     assert ok("1.e4 d5 2.exd5FM : bon. 2...Dxd5") == ["e4", "d5", "exd5", "Qxd5"]  # the coach's initials glued to the move
     assert [m["san"] for m in replay("1.d4 d5 2.Cc3 Cc6 3.Ff4 Ff5 4.Dd2 Dd7 5.0-0-0FM : attention")][-1] == "O-O-O"
     assert all(m["ok"] for m in replay("1.e4 e5 2.Cf3 Cc6 0- 0- 0-1"))  # the OCR's debris before the result: not a castle
+    assert ok("1.e4 e5 2.f4 d6 3.Cf3 exf4 4.d4 g5 5.h4 g4 6.Cg5 f6 7.axf4")[-1] != "?" and ok("1.e4 d5 2.axd5") == ["e4", "d5", "exd5"]  # 'axd5': no pawn can, the only one that can was misread
+    assert ok("1.e4 e5 2.Cf3 Cc6 3.Fb5 Moment intéressant. a6 FM : garder ce coup, par exemple en jouant 3...Cf6. Tu gardes tes options. 4.Fa4 b5")[-4:] == ["a6", "Nf6", "Ba4", "b5"]  # a mention inside the comment after Black's bare move
+    assert ok("1.e4 e5 2.Cf3 Cc6 3.Fb5 [3.Fc4 Fc5 4.c31? Bon.] 3...a6")[-3:] == ["c3", "a6"][-2:] or "c3" in ok("1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 4.c31? d6")  # '!?' read '1?'
+    assert all(m["ok"] for m in replay("1.e4 e5 2.Cf3 Cc6 Plus complexe que 2. Cd5 par exemple. 3.Fb5"))  # an impossible move named in a sentence
     assert ok("1.e4 e5 2.Cf3 Cc6 3.Fb5 a6 Voir commentaires sous variante 2...d6 4.Fa4")[-2:] == ["a6", "Ba4"]  # a pointer, not a move
     r = replay("1.e4 e5 2.Cf3 [2.Cc3 Cf6 3.g3 ± Cc6 (3...d6 4.Fg2 Après le roque (Fou bien placé et jeu agréable). 4.Fg2] 2...Cc6")
     assert all(m["ok"] for m in r) and [m["san"] for m in r].count("Nc6") == 2, r  # a '(' never closed inside a '['
