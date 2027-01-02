@@ -224,6 +224,8 @@ def tokens(text, lang="fr"):
     # 'si jamais 3.Rd4 dans ce cas Tb6': a supposition told in a sentence; 'Tg8 est également possible': a move named, not played
     plan += [m.span(g) for m in re.finditer(rf"\bsi\s+jamais\s+\d+\.+\s*([{p}]x?[a-h][1-8])\s+dans\s+ce\s+cas\s+([{p}]x?[a-h][1-8])", text) for g in (1, 2)]
     plan += [m.span(1) for m in re.finditer(rf"([{p}]x?[a-h][1-8]) est (?:également|aussi) possible", text)]
+    cited = r"\d{1,2}\.(?:\.\.)?\s?[^\s,;()\[\]]{2,8}"  # '(15...Cxcd7, 24.Tg2, 27.Rf2)': earlier moves listed with commas, never a variation
+    plan += [m.span() for m in re.finditer(rf"\(\s*{cited}(?:\s*,\s*{cited})+\s*\)", text)]
     for m in tok.finditer(text):
         if m.lastgroup in ("move", "num", "cite") and any(a <= m.start() < b for a, b in plan):
             continue
@@ -741,6 +743,8 @@ def selfcheck():
     r = replay("Jouez 1.g4!! Si 1..Fb7 2.Tg1 gagne.", anchors=["rnb1k2r/p2p2pp/1p2p3/q1p2p2/2PP4/P1P5/1B1QPPPP/R3KB1R"], own=1)
     assert [m["san"] for m in r if m["ok"]] == ["g4", "Bb7", "Rg1"], r  # the exercise diagram, not the initial position
     ok = lambda t: [m["san"] for m in replay(t) if m["ok"]]
+    r = replay("1.e4 e5 2.Cf3 Cc6 Déjà vu (1...e5, 2.Cf3). 3.Fb5")  # a list of earlier moves, separated by commas: mentions, not a variation
+    assert [m["san"] for m in r] == "e4 e5 Nf3 Nc6 Bb5".split() and all(m["ok"] for m in r), r
     assert ok("1.e4 Avec le plan de jouer d5 bientôt. e5 2.Cf3") == ["e4", "e5", "Nf3"]
     assert [t[1] for t in tokens("[1.d4=110. Nf3") if t[0] == "close"] == ["]"]  # ']' read as a '1' before the move number
     assert ok("1.e4 1.….c5") == ["e4", "c5"]
